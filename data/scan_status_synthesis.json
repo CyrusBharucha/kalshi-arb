@@ -3,7 +3,7 @@
   "books_seen": 0,
   "duration_s": 0.0,
   "error": "SYNTHESIS_SECRET_KEY not set",
-  "run_at": "2026-12-10T06:14:13+00:00",
+  "run_at": "2026-12-10T23:58:56+00:00",
   "scanner": "synthesis",
   "status": "error",
   "ticker_source": null,
