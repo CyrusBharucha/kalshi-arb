@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_live_arb_scanner.py
 ================================
 Unit tests for data/synthesis_live.py LiveArbScanner private methods:
@@ -21,13 +21,13 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
 def _make_scanner(rels=None):
     """Build a LiveArbScanner with a mock L2Cache."""
-    from feeds.synthesis_live import LiveArbScanner
+    from engine.feeds.synthesis_live import LiveArbScanner
     mock_cache = MagicMock()
     scanner = LiveArbScanner.__new__(LiveArbScanner)
     scanner.cache = mock_cache
@@ -94,7 +94,7 @@ class TestCheckME:
         tob1 = _tob(yes_bid=0.65)
         tob2 = _tob(yes_bid=0.45)
         result = self.scanner._check_me(self.rel, tob1, tob2, "A", "B")
-        from feeds.synthesis_live import _kalshi_fee
+        from engine.feeds.synthesis_live import _kalshi_fee
         expected_gross = 0.65 + 0.45 - 1.0
         expected_net = expected_gross - _kalshi_fee(0.65) - _kalshi_fee(0.45)
         assert abs(result["net_edge"] - round(expected_net, 4)) < 1e-6

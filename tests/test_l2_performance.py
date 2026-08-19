@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_l2_performance.py
 ============================
 Performance tests for the L2 order book reconstruction engine.
@@ -18,7 +18,7 @@ from typing import List, Dict
 
 import pytest
 
-from feeds.orderbook_l2 import L2Book, L2Cache, _vwap, PriceLevel
+from engine.feeds.orderbook_l2 import L2Book, L2Cache, _vwap, PriceLevel
 
 
 # -- Fixtures / helpers ---------------------------------------------------------

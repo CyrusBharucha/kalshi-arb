@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_live_price_cache.py
 ================================
 Unit tests for data/websocket_client.py LivePriceCache class.
@@ -26,14 +26,14 @@ def _patch_db():
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(session_scope=mock_ss),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(session_scope=mock_ss),
+        "engine.database.models": MagicMock(),
     }):
         yield
 
 
 def _make_cache():
-    from feeds.websocket_client import LivePriceCache
+    from engine.feeds.websocket_client import LivePriceCache
     return LivePriceCache()
 
 

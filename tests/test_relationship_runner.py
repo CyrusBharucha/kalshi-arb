@@ -20,7 +20,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -29,7 +29,7 @@ class TestConstants:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.relationship_runner import MKT_PAGE, REL_BATCH_SIZE, LOG_EVERY
+        from engine.analysis.relationship_runner import MKT_PAGE, REL_BATCH_SIZE, LOG_EVERY
         self.mkt_page      = MKT_PAGE
         self.rel_batch     = REL_BATCH_SIZE
         self.log_every     = LOG_EVERY
@@ -56,7 +56,7 @@ class TestRunStats:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.relationship_runner import RunStats
+        from engine.analysis.relationship_runner import RunStats
         self.RunStats = RunStats
 
     def test_instantiates_with_defaults(self):

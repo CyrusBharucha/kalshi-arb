@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_token_bucket.py
 ============================
 Unit tests for data/kalshi_client.py TokenBucket class.
@@ -37,7 +37,7 @@ def _patch_config():
 
 
 def _make_bucket(rate=5.0):
-    from feeds.kalshi_client import TokenBucket
+    from engine.feeds.kalshi_client import TokenBucket
     return TokenBucket(rate=rate)
 
 

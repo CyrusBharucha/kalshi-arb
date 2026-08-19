@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_probability_engine_extended.py
 ==========================================
 Extended unit tests for cross_asset/probability_engine.py.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import pytest
 
-from analysis.probability_engine import (
+from engine.analysis.probability_engine import (
     boc_rate_implied_probability,
     boc_rate_distribution,
     fx_threshold_probability,

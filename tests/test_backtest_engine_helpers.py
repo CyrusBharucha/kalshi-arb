@@ -33,15 +33,15 @@ def _patch_imports():
     models_mock = MagicMock()
     models_mock.BacktestTrade = MagicMock
     with patch.dict(sys.modules, {
-        "database.repository": repo_mock,
-        "database.models": models_mock,
+        "engine.database.repository": repo_mock,
+        "engine.database.models": models_mock,
         "sqlalchemy.dialects.postgresql": MagicMock(),
     }):
         yield
 
 
 def _make_engine(run_id="test-run"):
-    from backtest.engine import BacktestEngine
+    from engine.backtest.engine import BacktestEngine
     eng = BacktestEngine.__new__(BacktestEngine)
     eng.run_id = run_id
     eng._trades = []
@@ -64,7 +64,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.side_effect = RuntimeError("DB offline")
         mock_ss.__exit__ = MagicMock(return_value=False)
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert result is None
 
@@ -75,7 +75,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert result is None
 
@@ -86,7 +86,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert result is None
 
@@ -97,7 +97,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert result == 1.0
 
@@ -108,7 +108,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert result == 0.0
 
@@ -119,7 +119,7 @@ class TestGetSettlementValue:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng._get_settlement_value("MKT-001")
         assert abs(result - 0.75) < 1e-9
 
@@ -139,7 +139,7 @@ class TestSaveTradesToDb:
         """Empty _trades → returns 0 immediately without opening DB session."""
         self.eng._trades = []
         mock_ss = MagicMock()
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             result = self.eng.save_trades_to_db()
         assert result == 0
         mock_ss.__enter__.assert_not_called()
@@ -150,7 +150,7 @@ class TestSaveTradesToDb:
         opened = []
         mock_ss = MagicMock()
         mock_ss.__enter__.side_effect = lambda: opened.append(1)
-        with patch("backtest.engine.session_scope", return_value=mock_ss):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss):
             self.eng.save_trades_to_db()
         assert len(opened) == 0
 
@@ -161,8 +161,8 @@ class TestSaveTradesToDb:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss), \
-             patch("backtest.engine.BacktestTrade", MagicMock()):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss), \
+             patch("engine.backtest.engine.BacktestTrade", MagicMock()):
             result = self.eng.save_trades_to_db()
         assert result == 1
 
@@ -176,8 +176,8 @@ class TestSaveTradesToDb:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss), \
-             patch("backtest.engine.BacktestTrade", MagicMock()):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss), \
+             patch("engine.backtest.engine.BacktestTrade", MagicMock()):
             result = self.eng.save_trades_to_db()
         assert result == 5
 
@@ -188,7 +188,7 @@ class TestSaveTradesToDb:
         mock_ss = MagicMock()
         mock_ss.__enter__.return_value = mock_session
         mock_ss.__exit__.return_value = False
-        with patch("backtest.engine.session_scope", return_value=mock_ss), \
-             patch("backtest.engine.BacktestTrade", MagicMock()):
+        with patch("engine.backtest.engine.session_scope", return_value=mock_ss), \
+             patch("engine.backtest.engine.BacktestTrade", MagicMock()):
             self.eng.save_trades_to_db()
         assert mock_session.add.call_count == 2

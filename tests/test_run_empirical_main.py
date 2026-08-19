@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_run_empirical_main.py
 ==================================
 Unit tests for analysis/run_empirical.run_empirical() orchestration function.
@@ -25,10 +25,10 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
     }):
         yield
 
@@ -52,16 +52,16 @@ def _fake_report():
 
 class TestRunEmpirical:
     def _run(self, rels=None):
-        from analysis.run_empirical import run_empirical
+        from engine.analysis.run_empirical import run_empirical
         if rels is None:
             rels = _fake_rels()
         report = _fake_report()
         violations = [{"net_edge": 0.05}] * 5
-        with patch("analysis.run_empirical.load_actionable_pairs", return_value=rels) as mock_lap, \
-             patch("analysis.run_empirical.build_targeted_ohlc", return_value={}) as mock_bto, \
-             patch("analysis.run_empirical.scan_violations", return_value=violations) as mock_sv, \
-             patch("analysis.run_empirical.persist_violations", return_value=3) as mock_pv, \
-             patch("analysis.run_empirical.compute_research_report", return_value=report) as mock_crr:
+        with patch("engine.analysis.run_empirical.load_actionable_pairs", return_value=rels) as mock_lap, \
+             patch("engine.analysis.run_empirical.build_targeted_ohlc", return_value={}) as mock_bto, \
+             patch("engine.analysis.run_empirical.scan_violations", return_value=violations) as mock_sv, \
+             patch("engine.analysis.run_empirical.persist_violations", return_value=3) as mock_pv, \
+             patch("engine.analysis.run_empirical.compute_research_report", return_value=report) as mock_crr:
             result = run_empirical()
         return result, mock_lap, mock_bto, mock_sv, mock_pv, mock_crr
 

@@ -42,23 +42,23 @@ def _mock_session(rows=None):
 
 class TestGetEventMarketMatrix:
     def test_calls_read_sql(self):
-        from database.repository import get_event_market_matrix
+        from engine.database.repository import get_event_market_matrix
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_event_market_matrix(session, "BOC-2026")
         mock_rs.assert_called_once()
 
     def test_returns_dataframe(self):
-        from database.repository import get_event_market_matrix
+        from engine.database.repository import get_event_market_matrix
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()):
             result = get_event_market_matrix(session, "EVT-1")
         assert isinstance(result, pd.DataFrame)
 
     def test_event_ticker_in_params(self):
-        from database.repository import get_event_market_matrix
+        from engine.database.repository import get_event_market_matrix
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_event_market_matrix(session, "BOC-2026")
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
@@ -67,23 +67,23 @@ class TestGetEventMarketMatrix:
 
 class TestGetCrossAssetSpreadHistory:
     def test_calls_read_sql(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_cross_asset_spread_history(session, "MKT-A", "BTC")
         mock_rs.assert_called_once()
 
     def test_returns_dataframe(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()):
             result = get_cross_asset_spread_history(session, "MKT-A", "BTC")
         assert isinstance(result, pd.DataFrame)
 
     def test_params_include_market_id_and_asset(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_cross_asset_spread_history(session, "MKT-X", "GOLD")
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
@@ -91,29 +91,29 @@ class TestGetCrossAssetSpreadHistory:
         assert params["asset"] == "GOLD"
 
     def test_start_ts_forwarded(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
         ts = datetime(2026, 1, 1, tzinfo=timezone.utc)
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_cross_asset_spread_history(session, "MKT-A", "BTC", start_ts=ts)
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
         assert "start_ts" in params
 
     def test_end_ts_forwarded(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
         ts = datetime(2026, 6, 1, tzinfo=timezone.utc)
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_cross_asset_spread_history(session, "MKT-A", "BTC", end_ts=ts)
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
         assert "end_ts" in params
 
     def test_no_timestamps_no_extra_params(self):
-        from database.repository import get_cross_asset_spread_history
+        from engine.database.repository import get_cross_asset_spread_history
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_cross_asset_spread_history(session, "MKT-A", "BTC")
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
@@ -123,23 +123,23 @@ class TestGetCrossAssetSpreadHistory:
 
 class TestGetBacktestPerformance:
     def test_calls_read_sql(self):
-        from database.repository import get_backtest_performance
+        from engine.database.repository import get_backtest_performance
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_backtest_performance(session, "run-123")
         mock_rs.assert_called_once()
 
     def test_returns_dataframe(self):
-        from database.repository import get_backtest_performance
+        from engine.database.repository import get_backtest_performance
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()):
             result = get_backtest_performance(session, "run-abc")
         assert isinstance(result, pd.DataFrame)
 
     def test_run_id_in_params(self):
-        from database.repository import get_backtest_performance
+        from engine.database.repository import get_backtest_performance
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_backtest_performance(session, "run-999")
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
@@ -148,30 +148,30 @@ class TestGetBacktestPerformance:
 
 class TestGetComplementCandidates:
     def test_calls_read_sql(self):
-        from database.repository import get_complement_candidates
+        from engine.database.repository import get_complement_candidates
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_complement_candidates(session)
         mock_rs.assert_called_once()
 
     def test_returns_dataframe(self):
-        from database.repository import get_complement_candidates
+        from engine.database.repository import get_complement_candidates
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()):
             result = get_complement_candidates(session)
         assert isinstance(result, pd.DataFrame)
 
 
 class TestGetMarketsNeedingCandlesticks:
     def test_returns_list(self):
-        from database.repository import get_markets_needing_candlesticks
+        from engine.database.repository import get_markets_needing_candlesticks
         session = _mock_session()
         session.execute.return_value = iter([("MKT-A",), ("MKT-B",)])
         result = get_markets_needing_candlesticks(session, 60)
         assert isinstance(result, list)
 
     def test_returns_market_ids(self):
-        from database.repository import get_markets_needing_candlesticks
+        from engine.database.repository import get_markets_needing_candlesticks
         session = _mock_session()
         session.execute.return_value = iter([("MKT-A",), ("MKT-B",)])
         result = get_markets_needing_candlesticks(session, 60)
@@ -179,14 +179,14 @@ class TestGetMarketsNeedingCandlesticks:
         assert "MKT-B" in result
 
     def test_empty_result_returns_empty_list(self):
-        from database.repository import get_markets_needing_candlesticks
+        from engine.database.repository import get_markets_needing_candlesticks
         session = _mock_session()
         session.execute.return_value = iter([])
         result = get_markets_needing_candlesticks(session, 60)
         assert result == []
 
     def test_calls_session_execute(self):
-        from database.repository import get_markets_needing_candlesticks
+        from engine.database.repository import get_markets_needing_candlesticks
         session = _mock_session()
         session.execute.return_value = iter([])
         get_markets_needing_candlesticks(session, 60, lookback_days=14)
@@ -195,16 +195,16 @@ class TestGetMarketsNeedingCandlesticks:
 
 class TestGetExternalDataSeries:
     def test_calls_read_sql(self):
-        from database.repository import get_external_data_series
+        from engine.database.repository import get_external_data_series
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_external_data_series(session, "rates", "CAD-OIS")
         mock_rs.assert_called_once()
 
     def test_asset_and_instrument_in_params(self):
-        from database.repository import get_external_data_series
+        from engine.database.repository import get_external_data_series
         session = _mock_session()
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_external_data_series(session, "GOLD", "SPOT")
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})
@@ -212,10 +212,10 @@ class TestGetExternalDataSeries:
         assert params["instrument"] == "SPOT"
 
     def test_start_ts_forwarded(self):
-        from database.repository import get_external_data_series
+        from engine.database.repository import get_external_data_series
         session = _mock_session()
         ts = datetime(2026, 3, 1, tzinfo=timezone.utc)
-        with patch("database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.database.repository.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             get_external_data_series(session, "BTC", "PERP", start_ts=ts)
         call = mock_rs.call_args
         params = call[1].get("params") or (call[0][2] if len(call[0]) > 2 else {})

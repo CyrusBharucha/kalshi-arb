@@ -18,7 +18,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -27,7 +27,7 @@ class TestConstants:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.run_empirical import MIN_NET_EDGE, PERIOD_MINUTES
+        from engine.analysis.run_empirical import MIN_NET_EDGE, PERIOD_MINUTES
         self.min_edge      = MIN_NET_EDGE
         self.period_min    = PERIOD_MINUTES
 
@@ -53,7 +53,7 @@ class TestComputeResearchReport:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.run_empirical import compute_research_report
+        from engine.analysis.run_empirical import compute_research_report
         self.fn = compute_research_report
 
     def _sample_violations(self, n=5, profitable=3):

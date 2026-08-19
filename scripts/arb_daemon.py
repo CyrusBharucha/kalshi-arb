@@ -1,4 +1,4 @@
-﻿"""
+"""
 scripts/arb_daemon.py
 ======================
 Headless arbitrage scanner daemon — runs the full Synthesis WebSocket +
@@ -21,12 +21,10 @@ Stop with Ctrl+C.
 from __future__ import annotations
 
 import logging
-import math
 import os
 import re
 import signal
 import sys
-import threading
 import time
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -54,7 +52,8 @@ logger = logging.getLogger("arb_daemon")
 
 
 def _fee(p: float) -> float:
-    return min(0.035, math.ceil(0.07 * p * (1.0 - p) * 100) / 100)
+    from engine.fees import kalshi_taker_fee
+    return kalshi_taker_fee(p)
 
 
 def _book_no_ask(book) -> float:
@@ -330,8 +329,8 @@ def main():
 
     logger.info("Initialising arb daemon...")
 
-    from feeds.orderbook_l2 import L2Cache
-    from feeds.synthesis_live import SynthesisWebSocketClient
+    from engine.feeds.orderbook_l2 import L2Cache
+    from engine.feeds.synthesis_live import SynthesisWebSocketClient
     from dashboard.live_state import get_live_state
     from dashboard.market_discovery import fetch_synthesis_markets, fetch_liquid_tickers
 

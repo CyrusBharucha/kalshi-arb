@@ -1,4 +1,4 @@
-﻿"""
+"""
 scripts/auto_refresh.py
 ========================
 Long-running data refresh daemon.
@@ -43,7 +43,7 @@ SPREADS_INTERVAL_HOURS = 1
 def run_external_refresh():
     logger.info("=== EXTERNAL MARKET DATA REFRESH ===")
     try:
-        from analysis.market_data import run_refresh
+        from engine.analysis.market_data import run_refresh
         counts = run_refresh(days_back=365)
         total = sum(counts.values())
         logger.info("External refresh complete: %d rows across %d assets", total, len(counts))
@@ -54,7 +54,7 @@ def run_external_refresh():
 def run_spreads_pipeline():
     logger.info("=== CROSS-ASSET SPREADS PIPELINE ===")
     try:
-        from analysis.spreads_pipeline import run_pipeline
+        from engine.analysis.spreads_pipeline import run_pipeline
         counts = run_pipeline(days_back=30)
         logger.info("Spreads pipeline: %s", counts)
     except Exception as exc:

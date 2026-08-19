@@ -15,7 +15,7 @@ Settlement: no fee. Contracts settle at $1.00 or $0.00.
 from __future__ import annotations
 
 import math
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional
 
 # Fee constants
 FEE_ALPHA   = 0.07      # coefficient in formula
@@ -50,6 +50,20 @@ def taker_fee_per_contract(price: float) -> float:
     # Canonical formula: ceil to the nearest cent ($0.01).
     fee = math.ceil(raw * 100) / 100
     return min(fee, FEE_CAP)
+
+
+def kalshi_taker_fee(price: float, halved: bool = False) -> float:
+    """Lenient taker fee used by the scanners: never raises on edge prices.
+
+    Same formula as ``taker_fee_per_contract`` (ceil to the cent, capped at
+    $0.035), but prices outside (0, 1) are clamped instead of raising, so a
+    stray 0 or 1 from a feed yields a $0 fee. ``halved`` uses the 3.5% rate
+    Kalshi applies to some series. This is the single fee function every
+    scanner should call.
+    """
+    p = max(0.0, min(1.0, float(price)))
+    rate = FEE_ALPHA / 2 if halved else FEE_ALPHA
+    return min(FEE_CAP, math.ceil(rate * p * (1.0 - p) * 100) / 100)
 
 
 def maker_fee_per_contract(price: float) -> float:

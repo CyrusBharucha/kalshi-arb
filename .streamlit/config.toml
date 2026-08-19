@@ -1,4 +1,10 @@
-# Last updated: 2026-09-03 — force Streamlit Cloud redeploy
+# Streamlit configuration for the Kalshi arbitrage dashboard.
+# Colors mirror the tokens in dashboard/styles.py; change both together.
+
+[client]
+# Navigation is built with st.navigation in dashboard/app.py.
+toolbarMode = "minimal"
+
 [server]
 headless = true
 enableCORS = false
@@ -9,7 +15,38 @@ gatherUsageStats = false
 
 [theme]
 base = "dark"
-backgroundColor = "#0D1420"
-secondaryBackgroundColor = "#131F2E"
-textColor = "#F1F5F9"
-font = "sans serif"
+primaryColor = "#4C9AFF"
+backgroundColor = "#0A0D12"
+secondaryBackgroundColor = "#141922"
+textColor = "#E6EAF0"
+borderColor = "#232B36"
+showWidgetBorder = true
+baseRadius = "6px"
+buttonRadius = "6px"
+baseFontSize = 14
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, sans-serif"
+codeFont = "JetBrains Mono:https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap, monospace"
+codeFontSize = "0.82rem"
+codeBackgroundColor = "#141922"
+headingFontWeights = [600, 600, 600, 600, 600, 600]
+headingFontSizes = ["1.6rem", "1.15rem", "1rem", "0.9rem", "0.85rem", "0.8rem"]
+metricValueFontSize = "1.55rem"
+metricValueFontWeight = 500
+linkColor = "#7DB4FF"
+linkUnderline = false
+dataframeBorderColor = "#232B36"
+dataframeHeaderBackgroundColor = "#11151C"
+dataframeHeaderTextColor = "#9AA4B2"
+greenColor = "#3FCB6B"
+redColor = "#EB6263"
+orangeColor = "#F18A59"
+yellowColor = "#FBB315"
+blueColor = "#4C9AFF"
+violetColor = "#9887EF"
+grayColor = "#8B95A3"
+chartCategoricalColors = ["#338CED", "#E76624", "#00A888", "#D28E05", "#E24D8B", "#0AAC23", "#9887EF", "#EB6263"]
+
+[theme.sidebar]
+backgroundColor = "#0E1218"
+secondaryBackgroundColor = "#151A23"
+borderColor = "#1C232D"

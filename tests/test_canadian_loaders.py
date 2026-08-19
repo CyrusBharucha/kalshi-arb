@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_canadian_loaders.py
 ================================
 Unit tests for analysis/canadian_markets:
@@ -18,10 +18,10 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
     }):
         yield
 
@@ -70,7 +70,7 @@ def _read_sql_side_effect(call_count_holder):
 
 class TestLoadCanadianMarkets:
     def _run(self, markets_df=None):
-        from analysis.canadian_markets import load_canadian_markets
+        from engine.analysis.canadian_markets import load_canadian_markets
         mock_ss, _ = _session_ctx()
         counter = [0]
         def side_effect(query, bind, *args, **kwargs):
@@ -78,8 +78,8 @@ class TestLoadCanadianMarkets:
             if counter[0] == 1:
                 return markets_df if markets_df is not None else _base_markets_df()
             return pd.DataFrame({"mid": []})
-        with patch("analysis.canadian_markets.session_scope", mock_ss), \
-             patch("analysis.canadian_markets.pd.read_sql", side_effect=side_effect):
+        with patch("engine.analysis.canadian_markets.session_scope", mock_ss), \
+             patch("engine.analysis.canadian_markets.pd.read_sql", side_effect=side_effect):
             return load_canadian_markets(), mock_ss
 
     def test_returns_dataframe(self):
@@ -133,53 +133,53 @@ class TestRunCanadianAnalysis:
         }
 
     def test_returns_dict(self):
-        from analysis.canadian_markets import run_canadian_analysis
-        with patch("analysis.canadian_markets.load_canadian_markets",
+        from engine.analysis.canadian_markets import run_canadian_analysis
+        with patch("engine.analysis.canadian_markets.load_canadian_markets",
                    return_value=_base_markets_df()), \
-             patch("analysis.canadian_markets.produce_canadian_summary",
+             patch("engine.analysis.canadian_markets.produce_canadian_summary",
                    return_value=self._fake_summary()), \
-             patch("analysis.canadian_markets.update_canadian_relevance_in_db"):
+             patch("engine.analysis.canadian_markets.update_canadian_relevance_in_db"):
             result = run_canadian_analysis()
         assert isinstance(result, dict)
 
     def test_calls_load_canadian_markets(self):
-        from analysis.canadian_markets import run_canadian_analysis
-        with patch("analysis.canadian_markets.load_canadian_markets",
+        from engine.analysis.canadian_markets import run_canadian_analysis
+        with patch("engine.analysis.canadian_markets.load_canadian_markets",
                    return_value=_base_markets_df()) as mock_load, \
-             patch("analysis.canadian_markets.produce_canadian_summary",
+             patch("engine.analysis.canadian_markets.produce_canadian_summary",
                    return_value=self._fake_summary()), \
-             patch("analysis.canadian_markets.update_canadian_relevance_in_db"):
+             patch("engine.analysis.canadian_markets.update_canadian_relevance_in_db"):
             run_canadian_analysis()
         mock_load.assert_called_once()
 
     def test_calls_produce_summary(self):
-        from analysis.canadian_markets import run_canadian_analysis
-        with patch("analysis.canadian_markets.load_canadian_markets",
+        from engine.analysis.canadian_markets import run_canadian_analysis
+        with patch("engine.analysis.canadian_markets.load_canadian_markets",
                    return_value=_base_markets_df()), \
-             patch("analysis.canadian_markets.produce_canadian_summary",
+             patch("engine.analysis.canadian_markets.produce_canadian_summary",
                    return_value=self._fake_summary()) as mock_ps, \
-             patch("analysis.canadian_markets.update_canadian_relevance_in_db"):
+             patch("engine.analysis.canadian_markets.update_canadian_relevance_in_db"):
             run_canadian_analysis()
         mock_ps.assert_called_once()
 
     def test_calls_update_relevance(self):
-        from analysis.canadian_markets import run_canadian_analysis
-        with patch("analysis.canadian_markets.load_canadian_markets",
+        from engine.analysis.canadian_markets import run_canadian_analysis
+        with patch("engine.analysis.canadian_markets.load_canadian_markets",
                    return_value=_base_markets_df()), \
-             patch("analysis.canadian_markets.produce_canadian_summary",
+             patch("engine.analysis.canadian_markets.produce_canadian_summary",
                    return_value=self._fake_summary()), \
-             patch("analysis.canadian_markets.update_canadian_relevance_in_db") as mock_upd:
+             patch("engine.analysis.canadian_markets.update_canadian_relevance_in_db") as mock_upd:
             run_canadian_analysis()
         mock_upd.assert_called_once()
 
     def test_returns_summary_from_produce(self):
-        from analysis.canadian_markets import run_canadian_analysis
+        from engine.analysis.canadian_markets import run_canadian_analysis
         fake = self._fake_summary()
-        with patch("analysis.canadian_markets.load_canadian_markets",
+        with patch("engine.analysis.canadian_markets.load_canadian_markets",
                    return_value=_base_markets_df()), \
-             patch("analysis.canadian_markets.produce_canadian_summary",
+             patch("engine.analysis.canadian_markets.produce_canadian_summary",
                    return_value=fake), \
-             patch("analysis.canadian_markets.update_canadian_relevance_in_db"):
+             patch("engine.analysis.canadian_markets.update_canadian_relevance_in_db"):
             result = run_canadian_analysis()
         assert result["canadian_relevant"] == 1
         assert result["total_active_markets"] == 2

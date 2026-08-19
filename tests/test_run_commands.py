@@ -19,7 +19,7 @@ class TestCommandsRegistry:
     @pytest.fixture(autouse=True)
     def _import(self):
         # Import without executing any command (module-level code only sets up COMMANDS)
-        import run as run_module
+        from scripts import cli as run_module
         self.COMMANDS = run_module.COMMANDS
 
     def test_is_dict(self):
@@ -84,36 +84,36 @@ class TestCmdFunctions:
     """Individual cmd_* functions exist at module level."""
 
     def test_cmd_init_db_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_init_db")
         assert callable(run.cmd_init_db)
 
     def test_cmd_candles_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_candles")
         assert callable(run.cmd_candles)
 
     def test_cmd_relationships_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_relationships")
         assert callable(run.cmd_relationships)
 
     def test_cmd_integrity_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_integrity")
         assert callable(run.cmd_integrity)
 
     def test_cmd_dashboard_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_dashboard")
         assert callable(run.cmd_dashboard)
 
     def test_cmd_synthesis_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_synthesis")
         assert callable(run.cmd_synthesis)
 
     def test_cmd_backtest_exists(self):
-        import run
+        from scripts import cli as run
         assert hasattr(run, "cmd_backtest")
         assert callable(run.cmd_backtest)

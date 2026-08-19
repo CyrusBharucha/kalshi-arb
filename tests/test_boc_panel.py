@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_boc_panel.py
 =======================
 Unit tests for dashboard/boc_panel.py pure helpers:
@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from datetime import date
 
-import pytest
 
 from dashboard import boc_panel as bp
 
@@ -66,27 +65,27 @@ class TestBuildBocRows:
 
     def test_missing_values_render_as_dashes(self):
         rows = dict(bp.build_boc_rows({}))
-        assert rows["POLICY RATE"] == "--"
+        assert rows["Policy rate"] == "—"
 
     def test_decimal_fraction_scaled_to_percent(self):
         rows = dict(bp.build_boc_rows({"corra": 0.0275}))
-        assert rows["CORRA"] == "2.75%"
+        assert rows["CORRA (overnight)"] == "2.75%"
 
     def test_percent_value_passed_through(self):
         rows = dict(bp.build_boc_rows({"corra": 2.75}))
-        assert rows["CORRA"] == "2.75%"
+        assert rows["CORRA (overnight)"] == "2.75%"
 
     def test_zero_renders_as_zero_percent(self):
         rows = dict(bp.build_boc_rows({"policy_rate": 0.0}))
-        assert rows["POLICY RATE"] == "0.00%"
+        assert rows["Policy rate"] == "0.00%"
 
     def test_non_numeric_value_renders_as_dashes(self):
         rows = dict(bp.build_boc_rows({"corra": "n/a"}))
-        assert rows["CORRA"] == "--"
+        assert rows["CORRA (overnight)"] == "—"
 
-    def test_labels_are_uppercase_strings(self):
+    def test_labels_are_non_empty_strings(self):
         for label, _ in bp.build_boc_rows({}):
-            assert label == label.upper()
+            assert isinstance(label, str) and label.strip()
 
 
 class TestHasAnyRate:
@@ -106,36 +105,31 @@ class TestHasAnyRate:
         assert bp.has_any_rate({"corra": 0.0}) is True
 
 
-class TestCountdownTone:
-    def test_none_returns_muted(self):
-        assert bp.countdown_tone(None) == bp.TEXT3
+class TestPublishedSchedule:
+    """2027 dates as published by the Bank of Canada in July 2026."""
 
-    @pytest.mark.parametrize("days", [0, 1, 2])
-    def test_imminent_is_amber(self, days):
-        assert bp.countdown_tone(days) == bp.AMBER
+    def test_2027_dates_match_published_schedule(self):
+        got = [d for d in bp.BOC_MEETING_DATES if d.year == 2027]
+        assert got == [date(2027, 1, 27), date(2027, 3, 3), date(2027, 4, 28), date(2027, 6, 2),
+                       date(2027, 7, 21), date(2027, 9, 8), date(2027, 10, 27), date(2027, 12, 8)]
 
-    @pytest.mark.parametrize("days", [3, 7])
-    def test_this_week_is_blue(self, days):
-        assert bp.countdown_tone(days) == bp.BLUE
-
-    @pytest.mark.parametrize("days", [8, 30, 365])
-    def test_distant_is_green(self, days):
-        assert bp.countdown_tone(days) == bp.GREEN
-
+    def test_eight_meetings_per_year(self):
+        for year in (2026, 2027):
+            assert sum(d.year == year for d in bp.BOC_MEETING_DATES) == 8
 
 class TestFetchBocRates:
     def test_returns_dict_on_success(self, monkeypatch):
-        import analysis.live_data as ld
+        import engine.analysis.live_data as ld
         monkeypatch.setattr(ld, "get_boc_rates", lambda: {"corra": 0.03})
         assert bp.fetch_boc_rates() == {"corra": 0.03}
 
     def test_none_result_becomes_empty_dict(self, monkeypatch):
-        import analysis.live_data as ld
+        import engine.analysis.live_data as ld
         monkeypatch.setattr(ld, "get_boc_rates", lambda: None)
         assert bp.fetch_boc_rates() == {}
 
     def test_exception_is_captured_not_raised(self, monkeypatch):
-        import analysis.live_data as ld
+        import engine.analysis.live_data as ld
 
         def _boom():
             raise RuntimeError("network down")

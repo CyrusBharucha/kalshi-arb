@@ -18,7 +18,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -26,16 +26,16 @@ class TestPersistViolationsEmpty:
     """persist_violations([]): returns 0 without opening DB."""
 
     def test_empty_list_returns_zero(self):
-        from analysis.run_empirical import persist_violations
+        from engine.analysis.run_empirical import persist_violations
         mock_ss = MagicMock()
-        with patch("analysis.run_empirical.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.run_empirical.session_scope", return_value=mock_ss):
             result = persist_violations([])
         assert result == 0
 
     def test_empty_does_not_open_session(self):
-        from analysis.run_empirical import persist_violations
+        from engine.analysis.run_empirical import persist_violations
         mock_ss = MagicMock()
-        with patch("analysis.run_empirical.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.run_empirical.session_scope", return_value=mock_ss):
             persist_violations([])
         mock_ss.__enter__.assert_not_called()
 
@@ -44,7 +44,7 @@ class TestScanViolationsEmpty:
     """scan_violations() on empty OHLC returns empty list."""
 
     def test_empty_df_returns_empty(self):
-        from analysis.run_empirical import scan_violations
+        from engine.analysis.run_empirical import scan_violations
         result = scan_violations(
             pd.DataFrame(),
             {},
@@ -56,7 +56,7 @@ class TestPersistViolationsNetEdgeFilter:
     """persist_violations filters out rows below MIN_NET_EDGE."""
 
     def test_below_min_edge_not_persisted(self):
-        from analysis.run_empirical import persist_violations, MIN_NET_EDGE
+        from engine.analysis.run_empirical import persist_violations, MIN_NET_EDGE
         import pandas as pd
         from datetime import datetime, timezone
 
@@ -70,7 +70,7 @@ class TestPersistViolationsNetEdgeFilter:
             "p1": 0.55, "p2": 0.50, "direction": "sell",
         }
         mock_ss = MagicMock()
-        with patch("analysis.run_empirical.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.run_empirical.session_scope", return_value=mock_ss):
             result = persist_violations([bad_violation])
         assert result == 0
         mock_ss.__enter__.assert_not_called()

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_flush_candles_extended.py
 ======================================
 Extended unit tests for analysis/targeted_candle_pull._flush_candles().
@@ -23,8 +23,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(
             DB_URL="postgresql://localhost/test",
             KALSHI_READ_RPS=10.0,
@@ -32,7 +32,7 @@ def _patch_imports():
             KALSHI_KEY_ID="",
             KALSHI_PRIVKEY_PATH="",
         ),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
     }):
         yield
 
@@ -55,10 +55,10 @@ def _row():
 
 class TestFlushCandlesExtended:
     def test_nonempty_returns_count(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row(), _row()]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss, \
-             patch("analysis.targeted_candle_pull.pg_insert") as mock_pg:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss, \
+             patch("engine.analysis.targeted_candle_pull.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt
@@ -69,17 +69,17 @@ class TestFlushCandlesExtended:
         assert result == 2
 
     def test_exception_returns_zero(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row()]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss:
             mock_ss.side_effect = RuntimeError("DB down")
             result = _flush_candles(rows)
         assert result == 0
 
     def test_exception_never_raises(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row()]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss:
             mock_ss.side_effect = Exception("unexpected")
             try:
                 _flush_candles(rows)
@@ -87,10 +87,10 @@ class TestFlushCandlesExtended:
                 pytest.fail("_flush_candles raised unexpectedly")
 
     def test_calls_session_scope_once(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row()]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss, \
-             patch("analysis.targeted_candle_pull.pg_insert") as mock_pg:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss, \
+             patch("engine.analysis.targeted_candle_pull.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt
@@ -101,10 +101,10 @@ class TestFlushCandlesExtended:
         mock_ss.assert_called_once()
 
     def test_on_conflict_uses_correct_constraint(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row()]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss, \
-             patch("analysis.targeted_candle_pull.pg_insert") as mock_pg:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss, \
+             patch("engine.analysis.targeted_candle_pull.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt
@@ -118,10 +118,10 @@ class TestFlushCandlesExtended:
         assert mock_stmt.on_conflict_do_update.called
 
     def test_five_rows_returns_five(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         rows = [_row() for _ in range(5)]
-        with patch("analysis.targeted_candle_pull.session_scope") as mock_ss, \
-             patch("analysis.targeted_candle_pull.pg_insert") as mock_pg:
+        with patch("engine.analysis.targeted_candle_pull.session_scope") as mock_ss, \
+             patch("engine.analysis.targeted_candle_pull.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt

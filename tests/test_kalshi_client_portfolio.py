@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_kalshi_client_portfolio.py
 ========================================
 Unit tests for data/kalshi_client.KalshiClient — portfolio + historical endpoints:
@@ -16,16 +16,16 @@ import pytest
 
 
 def _client(authenticated=False):
-    from feeds.kalshi_client import KalshiClient
+    from engine.feeds.kalshi_client import KalshiClient
     c = KalshiClient(authenticated=authenticated)
     c.get = MagicMock(return_value={"ok": True})
     return c
 
 
 def _auth_client():
-    from feeds.kalshi_client import KalshiClient
-    with patch("feeds.kalshi_client._load_private_key", return_value=MagicMock()), \
-         patch("feeds.kalshi_client.config") as mock_cfg:
+    from engine.feeds.kalshi_client import KalshiClient
+    with patch("engine.feeds.kalshi_client._load_private_key", return_value=MagicMock()), \
+         patch("engine.feeds.kalshi_client.config") as mock_cfg:
         mock_cfg.KALSHI_KEY_ID = "test-key"
         mock_cfg.KALSHI_PRIVKEY_PATH = "/fake/path.pem"
         mock_cfg.KALSHI_BASE_URL = "https://trading-api.kalshi.com/trade-api/v2"

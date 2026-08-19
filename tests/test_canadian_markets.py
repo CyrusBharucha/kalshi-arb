@@ -27,7 +27,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -40,7 +40,7 @@ class TestCanadianPatterns:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         self.patterns = CANADIAN_PATTERNS
 
     def test_is_dict(self):
@@ -65,31 +65,31 @@ class TestCanadianPatterns:
             assert val.flags & re.IGNORECASE, f"{key} pattern is not IGNORECASE"
 
     def test_boc_rate_matches_bank_of_canada(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["boc_rate"].search("Bank of Canada rate decision")
 
     def test_canadian_cpi_matches(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["canadian_cpi"].search("Canadian CPI data released")
 
     def test_cadusd_matches_loonie(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["cadusd"].search("loonie drops vs USD")
 
     def test_wti_oil_matches_barrel(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["wti_oil"].search("Oil price per barrel")
 
     def test_tsx_matches(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["tsx"].search("TSX closes higher")
 
     def test_fed_rate_matches_fomc(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["fed_rate"].search("FOMC decision pending")
 
     def test_oil_general_matches_brent(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         assert CANADIAN_PATTERNS["oil_general"].search("Brent crude rises")
 
 
@@ -102,7 +102,7 @@ class TestWealthsimpleConfirmed:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_markets import WEALTHSIMPLE_CONFIRMED
+        from engine.analysis.canadian_markets import WEALTHSIMPLE_CONFIRMED
         self.ws = WEALTHSIMPLE_CONFIRMED
 
     def test_is_dict(self):
@@ -118,7 +118,7 @@ class TestClassifyMarket:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_markets import classify_market
+        from engine.analysis.canadian_markets import classify_market
         self.fn = classify_market
 
     def test_returns_list(self):
@@ -194,7 +194,7 @@ class TestProduceCanadianSummary:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_markets import produce_canadian_summary
+        from engine.analysis.canadian_markets import produce_canadian_summary
         self.fn = produce_canadian_summary
 
     def _build(self, *rows):
@@ -270,7 +270,7 @@ class TestProduceCanadianSummary:
         assert isinstance(result["by_category"], dict)
 
     def test_by_category_has_all_keys(self):
-        from analysis.canadian_markets import CANADIAN_PATTERNS
+        from engine.analysis.canadian_markets import CANADIAN_PATTERNS
         df = pd.DataFrame([self._base_row()])
         result = self.fn(df)
         for cat in CANADIAN_PATTERNS:

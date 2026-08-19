@@ -16,7 +16,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, timedelta
 
-from backtest.metrics import compute_performance_metrics, opportunity_frequency_stats
+from engine.backtest.metrics import compute_performance_metrics, opportunity_frequency_stats
 
 
 # ---------------------------------------------------------------------------

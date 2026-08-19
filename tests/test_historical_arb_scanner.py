@@ -23,7 +23,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -32,7 +32,7 @@ class TestConstants:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.historical_arb_scanner import MIN_GROSS_EDGE, MIN_NET_EDGE, BATCH_SIZE
+        from engine.analysis.historical_arb_scanner import MIN_GROSS_EDGE, MIN_NET_EDGE, BATCH_SIZE
         self.min_gross = MIN_GROSS_EDGE
         self.min_net   = MIN_NET_EDGE
         self.batch     = BATCH_SIZE
@@ -58,7 +58,7 @@ class TestDetectMeViolations:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.historical_arb_scanner import detect_me_violations
+        from engine.analysis.historical_arb_scanner import detect_me_violations
         self.fn = detect_me_violations
 
     def _rel(self):
@@ -146,7 +146,7 @@ class TestDetectThresholdViolations:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.historical_arb_scanner import detect_threshold_violations
+        from engine.analysis.historical_arb_scanner import detect_threshold_violations
         self.fn = detect_threshold_violations
 
     def _rel(self):
@@ -202,7 +202,7 @@ class TestDetectSupersetViolations:
     """detect_superset_violations(): delegates to threshold logic."""
 
     def test_superset_behaves_like_threshold(self):
-        from analysis.historical_arb_scanner import detect_superset_violations
+        from engine.analysis.historical_arb_scanner import detect_superset_violations
         idx = pd.date_range("2026-01-01", periods=1, freq="h")
         sup = pd.Series([0.40], index=idx)
         sub = pd.Series([0.60], index=idx)
@@ -215,16 +215,16 @@ class TestFlushOppsEmpty:
     """_flush_opps([]) returns 0 without touching DB."""
 
     def test_empty_returns_zero(self):
-        from analysis.historical_arb_scanner import _flush_opps
+        from engine.analysis.historical_arb_scanner import _flush_opps
         mock_ss = MagicMock()
-        with patch("analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
             result = _flush_opps([])
         assert result == 0
 
     def test_empty_does_not_open_session(self):
-        from analysis.historical_arb_scanner import _flush_opps
+        from engine.analysis.historical_arb_scanner import _flush_opps
         mock_ss = MagicMock()
-        with patch("analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
             _flush_opps([])
         mock_ss.__enter__.assert_not_called()
 
@@ -233,16 +233,16 @@ class TestLoadPriceSeriesEmpty:
     """load_price_series([]): returns empty DataFrame without DB call."""
 
     def test_empty_market_ids_returns_empty_df(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss = MagicMock()
-        with patch("analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
             result = load_price_series([])
         assert isinstance(result, pd.DataFrame)
         assert result.empty
 
     def test_empty_does_not_open_session(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss = MagicMock()
-        with patch("analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", return_value=mock_ss):
             load_price_series([])
         mock_ss.__enter__.assert_not_called()

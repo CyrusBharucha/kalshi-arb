@@ -43,8 +43,8 @@ def _write_jsonl(opp: dict) -> None:
 def _write_db(opp: dict) -> None:
     """Insert into arbitrage_opportunities table. Skips silently if DB unavailable."""
     try:
-        from database.repository import session_scope
-        from database.models import ArbitrageOpportunity
+        from engine.database.repository import session_scope
+        from engine.database.models import ArbitrageOpportunity
 
         legs = opp.get("legs") or ([opp["ticker"]] if opp.get("ticker") else [])
         gross_c = float(opp.get("gross_edge_cents", 0)) / 100.0

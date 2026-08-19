@@ -34,6 +34,9 @@ import time
 import urllib.request
 from pathlib import Path
 
+import logging as _logging
+_log = _logging.getLogger(__name__)
+
 logger = logging.getLogger(__name__)
 
 # -- Rate limiter for Kalshi REST calls in ws_predict -------------------------
@@ -774,7 +777,7 @@ def prefetch(tickers: list[str]) -> None:
         try:
             _lookup_ticker(t, fetch=True)
         except Exception:
-            pass
+            _log.debug("prefetch failed for %s", t, exc_info=True)
 
 
 def is_ws_predict_eligible(ticker: str, ttl_days: float | None = None) -> bool:

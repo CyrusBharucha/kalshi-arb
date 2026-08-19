@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_kalshi_client_helpers.py
 =====================================
 Unit tests for non-HTTP helper functions in data/kalshi_client.py:
@@ -31,7 +31,7 @@ class TestTokenBucket:
             "KALSHI_KEY_ID": "",
             "KALSHI_PRIVKEY_PATH": "",
         }):
-            from feeds.kalshi_client import TokenBucket
+            from engine.feeds.kalshi_client import TokenBucket
             self.TokenBucket = TokenBucket
 
     def test_instantiates(self):
@@ -113,7 +113,7 @@ class TestKalshiClientUnauthenticated:
             "KALSHI_KEY_ID": "",
             "KALSHI_PRIVKEY_PATH": "",
         }):
-            from feeds.kalshi_client import KalshiClient
+            from engine.feeds.kalshi_client import KalshiClient
             self.KalshiClient = KalshiClient
 
     def test_instantiates_unauthenticated(self):
@@ -146,7 +146,7 @@ class TestKalshiClientPaginate:
             "KALSHI_KEY_ID": "",
             "KALSHI_PRIVKEY_PATH": "",
         }):
-            from feeds.kalshi_client import KalshiClient
+            from engine.feeds.kalshi_client import KalshiClient
             self.client = KalshiClient(authenticated=False)
 
     def test_single_page_no_cursor(self):

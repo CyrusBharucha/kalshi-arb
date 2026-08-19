@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/nested_contracts.py
 Strategy 3: Nested / Logical Contract Violations
 
@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-import config
+import engine.config as config
 from engine.simulator import ExecutionSimulator
 from engine.relationship_detector import (
     detect_threshold_order_relationships,

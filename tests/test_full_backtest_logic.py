@@ -26,9 +26,9 @@ def _patch_db():
     models_mock = MagicMock()
 
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
-        "database.models": models_mock,
+        "engine.database.models": models_mock,
         "sqlalchemy.dialects.postgresql": MagicMock(),
     }):
         yield
@@ -60,7 +60,7 @@ def _opp(strategy="yes_no_complement", gross_edge=0.05, total_fees=0.003,
 
 class TestSimulateTradeBasic:
     def _sim(self, opp, settlement_values=None, run_id="bt_test"):
-        from backtest.full_backtest import simulate_trade
+        from engine.backtest.full_backtest import simulate_trade
         return simulate_trade(opp, settlement_values or {}, run_id)
 
     def test_returns_list(self):
@@ -81,7 +81,7 @@ class TestSimulateTradeBasic:
         assert result[0]["market_id"] == "MKT-ALPHA"
 
     def test_quantity_is_contracts_constant(self):
-        from backtest.full_backtest import CONTRACTS
+        from engine.backtest.full_backtest import CONTRACTS
         result = self._sim(_opp())
         assert result[0]["quantity"] == float(CONTRACTS)
 
@@ -114,7 +114,7 @@ class TestSimulateTradeBasic:
 
 class TestSimulateTradeEdgeCases:
     def _sim(self, opp, settlement_values=None, run_id="bt_test"):
-        from backtest.full_backtest import simulate_trade
+        from engine.backtest.full_backtest import simulate_trade
         return simulate_trade(opp, settlement_values or {}, run_id)
 
     def test_missing_markets_returns_empty(self):
@@ -165,7 +165,7 @@ class TestSimulateTradeEdgeCases:
         assert abs(net - round(net, 6)) < 1e-10
 
     def test_large_gross_edge_large_pnl(self):
-        from backtest.full_backtest import CONTRACTS
+        from engine.backtest.full_backtest import CONTRACTS
         result = self._sim(_opp(gross_edge=0.20, total_fees=0.001))
         expected_gross = 0.20 * CONTRACTS
         assert abs(result[0]["gross_pnl"] - expected_gross) < 1e-6

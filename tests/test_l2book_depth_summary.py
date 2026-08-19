@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_l2book_depth_summary.py
 =====================================
 Unit tests for L2Book.depth(), L2Book.summary(), L2Cache.stats()
@@ -16,20 +16,20 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
     }):
         yield
 
 
 def _make_book(market_id="MKT-A"):
-    from feeds.orderbook_l2 import L2Book
+    from engine.feeds.orderbook_l2 import L2Book
     return L2Book(market_id=market_id)
 
 
 def _apply_level(book, side, price, qty, best_bid=None, best_ask=None):
-    from feeds.orderbook_l2 import SideBook
+    from engine.feeds.orderbook_l2 import SideBook
     sb: SideBook = getattr(book, side)
     sb.apply_level(price, qty, best_bid=best_bid, best_ask=best_ask)
 
@@ -125,7 +125,7 @@ class TestL2BookSummary:
 
 class TestL2CacheStats:
     def _make_cache(self):
-        from feeds.orderbook_l2 import L2Cache
+        from engine.feeds.orderbook_l2 import L2Cache
         return L2Cache()
 
     def test_returns_dict(self):
@@ -170,7 +170,7 @@ class TestL2CacheStats:
 
 class TestL2CacheTopOfBook:
     def _make_cache(self):
-        from feeds.orderbook_l2 import L2Cache
+        from engine.feeds.orderbook_l2 import L2Cache
         return L2Cache()
 
     def test_returns_none_for_missing_market(self):

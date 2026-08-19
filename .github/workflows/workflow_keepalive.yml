@@ -1,0 +1,33 @@
+name: Keep scheduled workflows enabled
+
+# GitHub disables scheduled workflows in a public repo after 60 days with no
+# repository activity. Re-enabling a workflow through the API resets that
+# timer, so this job does it weekly for every scheduled workflow (itself
+# included) without making commits.
+
+on:
+  schedule:
+    - cron: "23 6 * * 1"      # Mondays 06:23 UTC
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Re-enable scheduled workflows
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for wf in scan_arbs.yml keep_alive.yml workflow_keepalive.yml; do
+            if gh api -X PUT "repos/$REPO/actions/workflows/$wf/enable" --silent; then
+              echo "enabled: $wf"
+            else
+              echo "::warning::could not enable $wf"
+            fi
+          done

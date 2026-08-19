@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/mutually_exclusive.py
 Strategy 2: Mutually Exclusive & Collectively Exhaustive Outcome Arbitrage
 
@@ -24,7 +24,7 @@ import pandas as pd
 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-import config
+import engine.config as config
 from engine.simulator import ExecutionSimulator
 from engine.fees import taker_fee_per_contract
 

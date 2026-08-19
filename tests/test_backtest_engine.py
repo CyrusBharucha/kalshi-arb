@@ -17,7 +17,7 @@ import pandas as pd
 import numpy as np
 from unittest.mock import patch, MagicMock
 
-from backtest.engine import BacktestEngine, _safe_float
+from engine.backtest.engine import BacktestEngine, _safe_float
 
 
 # ---------------------------------------------------------------------------
@@ -119,8 +119,8 @@ class TestBacktestComplementArb:
         """Helper to build a candlestick-like DataFrame."""
         return pd.DataFrame(rows)
 
-    @patch("backtest.engine.get_candlesticks")
-    @patch("backtest.engine.session_scope")
+    @patch("engine.backtest.engine.get_candlesticks")
+    @patch("engine.backtest.engine.session_scope")
     def test_no_trades_when_no_edge(self, mock_scope, mock_candles):
         """When yes_ask + no_ask >= 1.0, no trades should be generated."""
         mock_candles.return_value = self._make_df([
@@ -132,8 +132,8 @@ class TestBacktestComplementArb:
         # yes_ask=0.55, no_ask=1-yes_bid=1-0.40=0.60 -> total=1.15 -> no edge
         assert df.empty
 
-    @patch("backtest.engine.get_candlesticks")
-    @patch("backtest.engine.session_scope")
+    @patch("engine.backtest.engine.get_candlesticks")
+    @patch("engine.backtest.engine.session_scope")
     def test_trade_generated_with_edge(self, mock_scope, mock_candles):
         """When yes_ask + no_ask < 1.0, a trade should be generated."""
         mock_candles.return_value = self._make_df([
@@ -145,16 +145,16 @@ class TestBacktestComplementArb:
             df = eng.backtest_complement_arb("MKT-X", period_interval=60)
         assert len(df) == 1
 
-    @patch("backtest.engine.get_candlesticks")
-    @patch("backtest.engine.session_scope")
+    @patch("engine.backtest.engine.get_candlesticks")
+    @patch("engine.backtest.engine.session_scope")
     def test_empty_candlesticks(self, mock_scope, mock_candles):
         mock_candles.return_value = pd.DataFrame()
         eng = BacktestEngine(run_id="test")
         df = eng.backtest_complement_arb("MKT-EMPTY", period_interval=60)
         assert df.empty
 
-    @patch("backtest.engine.get_candlesticks")
-    @patch("backtest.engine.session_scope")
+    @patch("engine.backtest.engine.get_candlesticks")
+    @patch("engine.backtest.engine.session_scope")
     def test_net_pnl_lt_gross(self, mock_scope, mock_candles):
         """Net P&L must be less than gross P&L due to fees."""
         mock_candles.return_value = self._make_df([
@@ -165,8 +165,8 @@ class TestBacktestComplementArb:
             df = eng.backtest_complement_arb("MKT-Y", period_interval=60, contracts_per_trade=5)
         assert df["net_pnl"].iloc[0] < df["gross_pnl"].iloc[0]
 
-    @patch("backtest.engine.get_candlesticks")
-    @patch("backtest.engine.session_scope")
+    @patch("engine.backtest.engine.get_candlesticks")
+    @patch("engine.backtest.engine.session_scope")
     def test_run_id_in_result(self, mock_scope, mock_candles):
         mock_candles.return_value = self._make_df([
             {"period_end_ts": "2026-01-01", "yes_ask_close": 0.45, "yes_bid_close": 0.52},

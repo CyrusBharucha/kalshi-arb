@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/live_scanner.py
 WebSocket-driven live arbitrage scanner.
 
@@ -13,9 +13,9 @@ Every price update triggers an immediate check of all relationships
 in that event - latency from trade to arb signal is typically < 50ms.
 
 Usage:
-    python run.py live --tickers KXBTC-25DEC-T50000 KXBTC-25DEC-T55000
+    python scripts/cli.py live --tickers KXBTC-25DEC-T50000 KXBTC-25DEC-T55000
     # or let it auto-select candidates from contract_relationships:
-    python run.py live
+    python scripts/cli.py live
 """
 
 from __future__ import annotations
@@ -31,9 +31,9 @@ from sqlalchemy import text
 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-import config
-from feeds.websocket_client import KalshiWebSocketClient, LIVE_CACHE
-from database.repository import session_scope, insert_opportunity, get_engine
+import engine.config as config
+from engine.feeds.websocket_client import KalshiWebSocketClient, LIVE_CACHE
+from engine.database.repository import session_scope, insert_opportunity, get_engine
 from engine.relationship_detector import check_logical_price_violations
 from engine.yes_no import scan_complement_arb
 from engine.lifecycle import OpportunityLifecycle
@@ -246,7 +246,7 @@ class LiveArbitrageScanner:
             self.tickers = _load_candidate_tickers()
             if not self.tickers:
                 logger.warning("No candidate tickers in contract_relationships. "
-                               "Run `python run.py relationships` first.")
+                               "Run `python scripts/cli.py relationships` first.")
                 return
 
         self._setup(self.tickers)
@@ -362,7 +362,7 @@ async def run_live(
         tickers = _load_candidate_tickers(limit=500)
 
     if not tickers:
-        logger.warning("No candidate tickers found. Run `python run.py relationships` first.")
+        logger.warning("No candidate tickers found. Run `python scripts/cli.py relationships` first.")
         return
 
     scanner = LiveArbitrageScanner(tickers=tickers)

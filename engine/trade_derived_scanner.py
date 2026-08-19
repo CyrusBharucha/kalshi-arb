@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/trade_derived_scanner.py
 ==================================
 Historical arbitrage detection from the **executed trade tape** (Class C).
@@ -46,7 +46,7 @@ allowance is applied, so ``net_edge`` is what would have remained after costs.
 
 Usage::
 
-    python run.py trade_scan
+    python scripts/cli.py trade_scan
     from engine.trade_derived_scanner import run_trade_derived_scan
     stats = run_trade_derived_scan()
 """
@@ -55,11 +55,12 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 from datetime import timezone
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy import text
+
+from engine.fees import kalshi_taker_fee
 
 log = logging.getLogger(__name__)
 
@@ -78,16 +79,8 @@ DEFAULT_QTY = 1.0
 
 
 def kalshi_fee(prob: float) -> float:
-    """Kalshi taker fee for one contract at probability ``prob``.
-
-    Canonical formula: min(0.035, math.ceil(0.07 * p * (1-p) * 100) / 100) — matches
-    execution/fees.py and ws_bridge.py exactly.
-    """
-    prob = max(0.0, min(1.0, float(prob)))
-    raw = 0.07 * prob * (1.0 - prob)
-    # Round up to the nearest cent so fees are always whole cents.
-    ceiled = math.ceil(raw * 100) / 100
-    return min(0.035, ceiled)
+    """Kalshi taker fee for one contract at probability ``prob`` (see engine.fees)."""
+    return kalshi_taker_fee(prob)
 
 
 # ---------------------------------------------------------------------------
@@ -155,7 +148,7 @@ LIMIT :limit
 def _get_engine():
     import sys, os
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    from database.repository import get_engine
+    from engine.database.repository import get_engine
     return get_engine()
 
 

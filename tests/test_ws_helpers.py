@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_ws_helpers.py
 ==========================
 Unit tests for helper functions in data/websocket_client.py:
@@ -21,8 +21,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(
             KALSHI_WS_URL="wss://trading-api.kalshi.com/trade-api/ws/v2",
             KALSHI_KEY_ID="",
@@ -38,46 +38,46 @@ def _patch_imports():
 
 class TestSf:
     def test_none_returns_none(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(None) is None
 
     def test_normal_float_unchanged(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(0.45) == pytest.approx(0.45)
 
     def test_int_cents_gt_1_normalized(self):
         """Kalshi sends prices as cents (e.g. 45) → should become 0.45."""
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(45) == pytest.approx(0.45)
 
     def test_float_as_string(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf("0.55") == pytest.approx(0.55)
 
     def test_string_cents(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf("60") == pytest.approx(0.60)
 
     def test_zero_returns_zero(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(0) == pytest.approx(0.0)
 
     def test_one_returns_one(self):
         """1.0 is NOT > 1.0, so stays at 1.0."""
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(1.0) == pytest.approx(1.0)
 
     def test_invalid_string_returns_none(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf("not-a-number") is None
 
     def test_type_error_returns_none(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf([1, 2, 3]) is None
 
     def test_boundary_99_normalized(self):
         """Price of 99 → 0.99."""
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         assert _sf(99) == pytest.approx(0.99)
 
 
@@ -98,29 +98,29 @@ def rsa_key():
 
 class TestWsAuthHeaders:
     def test_returns_dict(self, rsa_key):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         result = _ws_auth_headers("test-key", rsa_key)
         assert isinstance(result, dict)
 
     def test_has_kalshi_access_key(self, rsa_key):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         result = _ws_auth_headers("test-key-123", rsa_key)
         assert "KALSHI-ACCESS-KEY" in result
         assert result["KALSHI-ACCESS-KEY"] == "test-key-123"
 
     def test_has_timestamp_header(self, rsa_key):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         result = _ws_auth_headers("k", rsa_key)
         assert "KALSHI-ACCESS-TIMESTAMP" in result
         assert result["KALSHI-ACCESS-TIMESTAMP"].isdigit()
 
     def test_has_signature_header(self, rsa_key):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         result = _ws_auth_headers("k", rsa_key)
         assert "KALSHI-ACCESS-SIGNATURE" in result
 
     def test_signature_is_base64(self, rsa_key):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         result = _ws_auth_headers("k", rsa_key)
         sig = result["KALSHI-ACCESS-SIGNATURE"]
         decoded = base64.b64decode(sig)
@@ -133,7 +133,7 @@ class TestWsAuthHeaders:
 
 class TestNextId:
     def _make_client(self):
-        from feeds.websocket_client import KalshiWebSocketClient
+        from engine.feeds.websocket_client import KalshiWebSocketClient
         # Use unauthenticated client (no private key)
         client = KalshiWebSocketClient.__new__(KalshiWebSocketClient)
         client._cmd_id = 0
@@ -162,7 +162,7 @@ class TestNextId:
 
 class TestWsClientStop:
     def _make_client(self):
-        from feeds.websocket_client import KalshiWebSocketClient
+        from engine.feeds.websocket_client import KalshiWebSocketClient
         client = KalshiWebSocketClient.__new__(KalshiWebSocketClient)
         client._running = True
         client._cmd_id = 0

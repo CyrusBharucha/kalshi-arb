@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_event_study_helpers.py
 ===================================
 Unit tests for pure-logic helper functions in cross_asset/event_study.py:
@@ -11,11 +11,14 @@ No database, no network.
 from __future__ import annotations
 
 import math
+import warnings
 import pandas as pd
 import numpy as np
 import pytest
 from datetime import datetime, timezone, timedelta
 from unittest.mock import MagicMock, patch
+
+pytestmark = pytest.mark.filterwarnings("ignore::RuntimeWarning")
 
 
 # ---------------------------------------------------------------------------
@@ -30,7 +33,7 @@ def _patch_db():
     repo_mock.get_external_data_series = MagicMock(return_value=pd.DataFrame())
 
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
     }):
         yield
@@ -71,7 +74,7 @@ def _trad_df(n_pre=5, n_post=5, value_col="price", base=1.35, delta=0.01):
 
 class TestComputeMarketResponse:
     def _call(self, df, event_ts=None, value_col="kalshi_probability", window=3600):
-        from analysis.event_study import _compute_market_response
+        from engine.analysis.event_study import _compute_market_response
         if event_ts is None:
             event_ts = _ts(0).to_pydatetime()
         return _compute_market_response(df, event_ts, value_col, window)
@@ -140,7 +143,7 @@ class TestComputeMarketResponse:
 
 class TestAssessDataQuality:
     def _call(self, k_df, t_df, event_ts=None):
-        from analysis.event_study import _assess_data_quality
+        from engine.analysis.event_study import _assess_data_quality
         if event_ts is None:
             event_ts = _ts(0).to_pydatetime()
         return _assess_data_quality(k_df, t_df, event_ts)
@@ -189,7 +192,7 @@ class TestAssessDataQuality:
 
 class TestComputeLeadLag:
     def _call(self, k_df, t_df, event_ts=None):
-        from analysis.event_study import _compute_lead_lag
+        from engine.analysis.event_study import _compute_lead_lag
         if event_ts is None:
             event_ts = _ts(0).to_pydatetime()
         return _compute_lead_lag(k_df, t_df, event_ts, window_seconds=3600)

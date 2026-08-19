@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_historical_scanner_logic.py
 ========================================
 Unit tests for the pure-logic functions in arbitrage/historical_scanner.py:
@@ -24,7 +24,7 @@ def _patch_db():
     repo_mock = MagicMock()
     repo_mock.get_engine.side_effect = RuntimeError("No DB in tests")
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
     }):
         yield

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_market_status_filter.py
 ==================================
 Regression guards for the tradeable-market status filter.
@@ -19,7 +19,6 @@ Tier 2 (needs a live DB): the filter must actually match rows.
 
 from __future__ import annotations
 
-import os
 import re
 import unittest
 from pathlib import Path
@@ -28,7 +27,6 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # Files whose queries filter the markets table by status.
 SOURCES = [
-    ROOT / "dashboard" / "data_layer.py",
     ROOT / "database" / "repository.py",
     ROOT / "database" / "schema.sql",
     ROOT / "database" / "sql" / "views.sql",
@@ -60,16 +58,13 @@ class TestNoSingleStatusMarketFilter(unittest.TestCase):
             f"found single-status filters at: {offenders}",
         )
 
-    def test_markets_count_query_accepts_both(self):
-        text = (ROOT / "dashboard" / "data_layer.py").read_text(encoding="utf-8")
-        self.assertIn("FROM markets WHERE status IN ('open','active')", text)
 
 
 def _engine():
     try:
         import sys
         sys.path.insert(0, str(ROOT))
-        from database.repository import get_engine
+        from engine.database.repository import get_engine
         eng = get_engine()
         from sqlalchemy import text
         with eng.connect() as conn:
@@ -108,23 +103,6 @@ class TestFilterMatchesLiveRows(unittest.TestCase):
         opn = self._scalar("SELECT COUNT(*) FROM markets WHERE status='open'")
         act = self._scalar("SELECT COUNT(*) FROM markets WHERE status='active'")
         self.assertEqual(both, opn + act)
-
-    def test_coverage_stats_reports_nonzero_markets(self):
-        from dashboard.data_layer import get_coverage_stats
-        stats = get_coverage_stats()
-        self.assertGreater(
-            stats["markets_monitored"], 0,
-            "get_coverage_stats() reported 0 markets monitored against a "
-            "populated database -- the status filter regressed",
-        )
-
-    def test_open_markets_query_returns_rows(self):
-        from dashboard.data_layer import get_open_markets
-        df, err = get_open_markets(limit=5)
-        self.assertIsNone(err)
-        self.assertGreater(len(df), 0)
-        # Everything returned must genuinely be tradeable.
-        self.assertTrue(set(df["status"]).issubset({"open", "active"}))
 
 
 if __name__ == "__main__":

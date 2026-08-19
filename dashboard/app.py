@@ -1,350 +1,163 @@
-# -*- coding: utf-8 -*-
 """
 dashboard/app.py
 ================
-Kalshi Arbitrage Engine - Institutional Trading Terminal v1.4
+Kalshi arbitrage engine: Streamlit entry point.
 
-Entry point:
-streamlit run dashboard/app.py
+    streamlit run dashboard/app.py
 
-Architecture:
-app.py                  -> navigation + global CSS + WS auto-start
-dashboard/ws_bridge.py  -> auto-starts Synthesis WebSocket (once per process)
-dashboard/styles.py     -> CSS injection
-dashboard/data_layer.py -> all database queries (cached)
-dashboard/live_state.py -> thread-safe live WebSocket state
-dashboard/pages/pXX_*.py -> individual page modules
+Responsibilities, in order:
+  1. Copy Streamlit secrets into the environment (lower layers read os.environ).
+  2. Configure the page and inject the shared CSS.
+  3. Start the background services once per server process: Neon warm-up,
+     the Synthesis WebSocket feed + arbitrage scanner, and the REST scanner.
+  4. Build navigation (st.navigation) and the sidebar status panel.
+  5. Run the selected page inside an error boundary.
 
-Changelog (v1.4):
-- Fixed UnboundLocalError in p01 (TEXT3, get_live_market_summary, _p01_arb_date)
-- Fixed latent UnboundLocalError in p06 (conditional style import)
-- Fixed _infer_category to suppress title-cased ticker fallbacks
+Layout:
+  dashboard/styles.py       design tokens, CSS, Plotly layout
+  dashboard/ui.py           shared components (headers, cards, pills, states)
+  dashboard/charts.py       Plotly figure builders
+  dashboard/status.py       live / stale / offline classification
+  dashboard/detections.py   stored + session detections, one query per refresh
+  dashboard/pages/pXX_*.py  one module per page, each exposing render()
 """
-
 from __future__ import annotations
 
+import importlib
+import logging
 import os
 import sys
-import time
-from datetime import datetime, timezone
-from zoneinfo import ZoneInfo
+import traceback
+from pathlib import Path
 
-# Add project root to path so all local imports resolve
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import streamlit as st
 
-# -- Bridge Streamlit Cloud secrets -> os.environ so load_dotenv() code works --
-try:
-    for _k, _v in st.secrets.items():
-        if isinstance(_v, str):
-            os.environ.setdefault(_k, _v)
-except Exception:
-    pass  # running locally — .env handles secrets instead
+from dashboard import status
 
-# -- Page config - MUST be first Streamlit call --------------------------------
+_log = logging.getLogger(__name__)
+_ASSETS = Path(__file__).parent / "assets"
+
+status.bridge_secrets()
+
 st.set_page_config(
     page_title="Kalshi Arbitrage Engine",
-    page_icon="⚡",
+    page_icon=str(_ASSETS / "icon.svg"),
     layout="wide",
     initial_sidebar_state="expanded",
+    menu_items={
+        "Get help": "https://github.com/CyrusBharucha/kalshi-arb",
+        "About": "Kalshi arbitrage detection engine by Cyrus Bharucha.",
+    },
 )
 
-# -- CSS injection -------------------------------------------------------------
-from dashboard.styles import inject_css
+from dashboard.styles import inject_css  # noqa: E402  (after set_page_config)
+
 st.markdown(inject_css(), unsafe_allow_html=True)
 
+# -- Kick off Neon warmup immediately so DB is warm by first query ------------
+try:
+    from dashboard.data_layer import _warmup_neon_bg as _wnb
+    _wnb()
+except Exception:
+    pass
 
-# -- Auto-start Synthesis WebSocket (once per server process) -----------------
-# ws_bridge uses a module-level singleton so this is a no-op after first call
-from dashboard.ws_bridge import ensure_ws_running
-_ws_client = ensure_ws_running()
+@st.cache_resource(show_spinner=False)
+def _start_services() -> dict:
+    """Start background workers once per server process (not per session or rerun)."""
+    started = {}
+    try:
+        from dashboard.data_layer import warm_up
+        started["neon_warmup"] = warm_up()
+    except Exception:
+        _log.warning("Neon warm-up failed to start", exc_info=True)
+    try:
+        from dashboard.ws_bridge import ensure_ws_running
+        ensure_ws_running()
+        started["ws"] = True
+    except Exception:
+        _log.warning("WebSocket feed failed to start", exc_info=True)
+    try:
+        from dashboard.rest_scanner import start as start_rest
+        start_rest()
+        started["rest"] = True
+    except Exception:
+        _log.warning("REST scanner failed to start", exc_info=True)
+    return started
 
-# -- Live state & health -------------------------------------------------------
-from dashboard.live_state import get_live_state
-from dashboard.data_layer import get_system_health
 
-# -- Page imports --------------------------------------------------------------
-from dashboard.pages import (
-    p01_overview,
-    p02_live_arb,
-    p03_markets,
-    p04_orderbook,
-    p05_historical_arb,
-    p06_backtest,
-    p07_cross_asset,
-    p08_canadian,
-    p09_research,
-    p10_system,
-    p11_market_types,
-)
+# Tests and offline demos set this to render pages without starting network workers.
+if os.environ.get("KALSHI_DASHBOARD_NO_SERVICES") != "1":
+    _start_services()
 
-# -- Navigation map ------------------------------------------------------------
-_PAGES = {
-    "Overview":          p01_overview,
-    "Live Arbitrage":    p02_live_arb,
-    "Market Explorer":   p03_markets,
-    "Order Book":        p04_orderbook,
-    "Arb History":       p05_historical_arb,
-    "Backtest":          p06_backtest,
-    "Cross-Asset":       p07_cross_asset,
-    "Canadian Markets":  p08_canadian,
-    "Research":          p09_research,
-    "System":            p10_system,
-    "Market Types":      p11_market_types,
-}
 
-# -- Sidebar -------------------------------------------------------------------
+# -- Pages ---------------------------------------------------------------------------
+
+def _page(module: str, title: str, icon: str, url: str, default: bool = False) -> st.Page:
+    """A page whose module is imported on first visit and whose errors stay contained."""
+    def run() -> None:
+        try:
+            importlib.import_module(module).render()
+        except Exception as exc:  # error boundary: one broken panel must not blank the app
+            _log.exception("page %s failed", title)
+            st.error(f"{title} hit an error: {type(exc).__name__}: {exc}", icon=":material/error:")
+            with st.expander("Details"):
+                st.code(traceback.format_exc(), language="text")
+    run.__name__ = f"page_{url}"
+    return st.Page(run, title=title, icon=icon, url_path=url, default=default)
+
+
+PAGES = [
+    _page("dashboard.pages.p01_overview", "Overview", ":material/space_dashboard:", "overview", default=True),
+    _page("dashboard.pages.p02_live_arb", "Live Arbitrage", ":material/bolt:", "live"),
+    _page("dashboard.pages.p03_findings", "Findings", ":material/lab_research:", "findings"),
+    _page("dashboard.pages.p07_cross_asset", "Cross-Asset", ":material/currency_exchange:", "cross-asset"),
+    _page("dashboard.pages.p05_canadian", "Canadian Markets", ":material/flag:", "canadian"),
+]
+
+st.logo(str(_ASSETS / "logo.svg"), icon_image=str(_ASSETS / "icon.svg"), size="large")
+nav = st.navigation(PAGES, position="sidebar")
+
+
+# -- Sidebar --------------------------------------------------------------------------
+
+def _side_row(label: str, light: status.Light) -> str:
+    color = {"good": "#22C55E", "warn": "#FBB315", "bad": "#EF4444"}.get(light.tone, "#6B7685")
+    title = f" title='{light.detail}'" if light.detail else ""
+    return (f"<div class='kx-side-row'{title}><span>{label}</span>"
+            f"<b style='color:{color}'><i style='background:{color}'></i>{light.label}</b></div>")
+
+
 with st.sidebar:
+    @st.fragment(run_every="10s")
+    def _sidebar_status() -> None:
+        snap = status.snapshot()
+        st.markdown(
+            "<div class='kx-side-label'>System</div>"
+            + _side_row("L2 feed", snap.feed)
+            + _side_row("Scanner", snap.scanner)
+            + _side_row("Store", snap.store),
+            unsafe_allow_html=True,
+        )
+
+    _sidebar_status()
+    st.toggle(
+        "Live updates", value=True, key="live_updates",
+        help="Refresh live panels every few seconds. Turn off to freeze the view while reading.",
+    )
     st.markdown(
-        "<div class='kae-brand'>Kalshi Arb</div>"
-        "<div class='kae-brand-sub'>Prediction Market Arbitrage Research</div>",
+        "<div class='kx-side-foot'>Built by <a href='https://www.linkedin.com/in/cyrus-bharucha' "
+        "target='_blank'>Cyrus Bharucha</a> · <a href='https://github.com/CyrusBharucha/kalshi-arb' "
+        "target='_blank'>Source</a><br>Research tool. Detects, never trades.</div>",
         unsafe_allow_html=True,
     )
 
-    selected = st.radio(
-        "nav",
-        list(_PAGES.keys()),
-        index=0,
-        label_visibility="collapsed",
-    )
 
-    st.markdown("<div class='kae-nav-sep'></div>", unsafe_allow_html=True)
+# -- Global banners -------------------------------------------------------------------
 
-    # -- Live status indicators ------------------------------------------------
-    state      = get_live_state()
-    ws_stats   = state.get_stats()
-    health     = get_system_health()
+_feed_error = status.latest_feed_error()
+if _feed_error:
+    st.error(_feed_error, icon=":material/key_off:")
 
-    ws_connected = ws_stats.get("connected", False)
-    db_connected = health.get("db_connected", False)
-    # Promote to SQLite mode if SQLite file exists even if health didn't catch it.
-    # Shallow-copy first so we never mutate the @st.cache_data shared object.
-    health = dict(health)
-    if not db_connected and not health.get("db_mode"):
-        from pathlib import Path as _P
-        for _sp in [_P(__file__).parent / "dashboard.db",
-                    _P("dashboard/dashboard.db"), _P("dashboard.db")]:
-            try:
-                if _sp.resolve().exists():
-                    health["db_mode"] = "sqlite"
-                    break
-            except Exception:
-                pass
-    _mps_raw = ws_stats.get("messages_per_sec") or 0
-    mps = float(_mps_raw) if _mps_raw == _mps_raw else 0.0  # guard NaN (NaN != NaN)
-    n_markets    = int(ws_stats.get("markets_tracked") or 0)
-    now_str      = datetime.now(ZoneInfo("America/New_York")).strftime("%H:%M:%S ET")
-
-    # API key present?
-    has_key = bool(os.environ.get("SYNTHESIS_SECRET_KEY", "").strip())
-
-    def _dot(ok: bool, amber: bool = False) -> str:
-        cls = "dot-green" if ok else ("dot-amber" if amber else "dot-red")
-        return f"<span class='kae-status-dot {cls}'></span>"
-
-    _is_snapshot_mode = not db_connected and health.get("db_mode") == "sqlite"
-
-    # Zombie detection: connected=True but feed is silent
-    # Case A: was alive but went silent >120s
-    # Case B: connected but never sent a single message in >60s (mps=0 since connect)
-    _last_msg_ts = ws_stats.get("last_message_ts") or 0
-    _now_app = time.time()
-    _is_zombie = ws_connected and (
-        (_last_msg_ts > 0 and (_now_app - _last_msg_ts) > 120)
-        or (_last_msg_ts == 0 and mps == 0)
-    )
-
-    # Feed line: LIVE / ZOMBIE / CONNECTING / NO KEY
-    if _is_zombie:
-        feed_label = "ZOMBIE"
-        feed_color = "#EF4444"
-        feed_dot   = _dot(False, amber=False)
-    elif ws_connected:
-        feed_label = "LIVE"
-        feed_color = "#22C55E"
-        feed_dot   = _dot(True)
-    elif has_key:
-        feed_label = "CONNECTING"
-        feed_color = "#F59E0B"
-        feed_dot   = _dot(False, amber=True)
-    else:
-        feed_label = "NO KEY"
-        feed_color = "#EF4444"
-        feed_dot   = _dot(False)
-
-    # Arb engine: RUNNING when WS up, READY (has DB data), OFFLINE
-    if _is_zombie:
-        eng_label = "RECONNECTING"
-        eng_color = "#F59E0B"
-        eng_dot   = _dot(False, amber=True)
-    elif ws_connected:
-        eng_label = "RUNNING"
-        eng_color = "#22C55E"
-        eng_dot   = _dot(True)
-    elif _is_snapshot_mode or db_connected:
-        eng_label = "READY"
-        eng_color = "#22C55E"
-        eng_dot   = _dot(True)
-    elif has_key:
-        eng_label = "STARTING"
-        eng_color = "#F59E0B"
-        eng_dot   = _dot(False, amber=True)
-    else:
-        eng_label = "OFFLINE"
-        eng_color = "#64748B"
-        eng_dot   = _dot(False)
-
-    # Check live_arb_store Neon connection (separate from analytics DB)
-    try:
-        from dashboard.live_arb_store import _get_pg_engine as _arb_pg
-        _neon_ok = _arb_pg() is not None
-    except Exception:
-        _neon_ok = False
-
-    if _neon_ok:
-        _db_val_color = "#22C55E"
-        _db_val_label = "CLOUD"
-    elif db_connected:
-        _db_val_color = "#22C55E"
-        _db_val_label = "CLOUD"
-    else:
-        _db_val_color = "#F59E0B"
-        _db_val_label = "REFERENCE"
-
-    status_html = (
-        f"<div style='font-family:JetBrains Mono,monospace;'>"
-        f"<div class='kae-status-row'>{feed_dot}"
-        f"<span class='kae-status-label'>DATA FEED</span>"
-        f"<span class='kae-status-val' style='color:{feed_color};'>{feed_label}</span></div>"
-        f"<div class='kae-status-row'>{_dot(_neon_ok or db_connected, amber=not _neon_ok and not db_connected)}"
-        f"<span class='kae-status-label'>DATABASE</span>"
-        f"<span class='kae-status-val' style='color:{_db_val_color};'>{_db_val_label}</span></div>"
-        f"<div class='kae-status-row'>{eng_dot}"
-        f"<span class='kae-status-label'>ARB ENGINE</span>"
-        f"<span class='kae-status-val' style='color:{eng_color};'>{eng_label}</span></div>"
-        f"<div class='kae-status-row'><span class='kae-status-dot dot-gray'></span>"
-        f"<span class='kae-status-label'>ET TIME</span>"
-        f"<span class='kae-status-val'>{now_str}</span></div>"
-        f"</div>"
-    )
-    st.markdown(status_html, unsafe_allow_html=True)
-
-    # -- Live arb summary: count, best edge, last detected --------------------
-    try:
-        _live_opps = state.get_recent_opportunities(limit=50)
-    except Exception:
-        _live_opps = []
-    _n_live = len(_live_opps) if _live_opps else 0
-
-    # Best net edge across active opportunities
-    _best_edge: float | None = None
-    if _n_live:
-        try:
-            _edges = [
-                float(o["net_edge_cents"])
-                for o in _live_opps
-                if o.get("net_edge_cents") is not None
-            ]
-            _best_edge = max(_edges) if _edges else None
-        except Exception:
-            _best_edge = None
-
-    # Last arb timestamp — session_stats has last_arb_ts; get_stats() does not
-    _sb_sess_pre = state.get_session_stats()
-    _last_arb_ts = (_sb_sess_pre.get("last_arb_ts") or ws_stats.get("last_arb_ts") or 0)
-    if _last_arb_ts:
-        _secs_ago = int(time.time() - float(_last_arb_ts))
-        if _secs_ago < 60:
-            _last_arb_str = f"{_secs_ago}s ago"
-        else:
-            _last_arb_str = f"{_secs_ago // 60}m ago"
-    else:
-        _last_arb_str = "never"
-
-    _arb_count_color = "#22C55E" if _n_live > 0 else "#64748B"
-    _edge_str = f"{_best_edge:.1f}c" if _best_edge is not None else "—"
-    _arb_summary_html = (
-        f"<div style='font-family:JetBrains Mono,monospace;font-size:0.67rem;"
-        f"background:#0F172A;border:1px solid #1E293B;border-radius:4px;"
-        f"padding:6px 8px;margin-top:6px;line-height:1.8;'>"
-        f"<div style='color:{_arb_count_color};font-weight:700;letter-spacing:0.05em;font-size:0.72rem;'>"
-        f"SESSION ARBS &nbsp; {_n_live}</div>"
-        f"<div style='color:#94A3B8;font-size:0.60rem;margin-top:2px;'>"
-        f"Best edge at detection: <span style='color:#E2E8F0;'>{_edge_str}</span>"
-        f"<br>Last detected: <span style='color:#E2E8F0;'>{_last_arb_str}</span>"
-        f"</div></div>"
-    )
-    st.markdown(_arb_summary_html, unsafe_allow_html=True)
-
-    # Feed rate + market count when live
-    if ws_connected and mps > 0:
-        _sb_sess = _sb_sess_pre  # already fetched above for last_arb_ts
-        _n_sb_arbs = _sb_sess.get("total", 0)
-        _n_sb_ce   = _sb_sess.get("ce", 0)
-        _n_sb_comp = _sb_sess.get("complement", 0)
-        st.markdown(
-            f"<div style='font-family:JetBrains Mono,monospace;font-size:0.62rem;"
-            f"color:#94A3B8;letter-spacing:0.04em;margin-top:4px;'>"
-            f"&rarr; {int(mps):,} msg/s &nbsp;&middot;&nbsp; {n_markets:,} markets cached</div>",
-            unsafe_allow_html=True,
-        )
-        if _n_sb_arbs > 0:
-            _n_sb_clean = _sb_sess.get("clean", _n_sb_arbs)
-            _n_sb_pre_fix = _sb_sess.get("pre_fix", 0)
-            _pre_fix_note = f" &nbsp;<span style='color:#F59E0B;'>+{_n_sb_pre_fix} pre-fix</span>" if _n_sb_pre_fix > 0 else ""
-            st.markdown(
-                f"<div style='font-family:JetBrains Mono,monospace;font-size:0.62rem;"
-                f"color:#22C55E;letter-spacing:0.04em;margin-top:2px;'>"
-                f"⚡ {_n_sb_clean:,} detected this session{_pre_fix_note}</div>",
-                unsafe_allow_html=True,
-            )
-
-    st.markdown("<br>", unsafe_allow_html=True)
-
-    # Auto-refresh toggle
-    auto_refresh = st.toggle("Auto-refresh (10s)", value=False, key="global_auto_refresh")
-
-    if st.button("Refresh", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
-
-    # Key missing or snapshot mode — show setup hint
-    _is_snapshot = not db_connected and health.get("db_mode") == "sqlite"
-    if not has_key:
-        st.markdown(
-            f"<div style='font-size:0.6rem;color:#64748B;font-family:Inter,sans-serif;"
-            f"border:1px solid #26313D;border-radius:3px;padding:0.5rem 0.6rem;margin-top:0.5rem;"
-            f"line-height:1.6;'>"
-            f"[i] Add <code>SYNTHESIS_SECRET_KEY=sk_gs-...</code> to Streamlit secrets"
-            f" to enable the live feed.</div>",
-            unsafe_allow_html=True,
-        )
-
-    st.sidebar.markdown("---")
-    st.sidebar.caption("Built by [Cyrus Bharucha](mailto:cyrusbharucha7@gmail.com) · [GitHub](https://github.com/CyrusBharucha/kalshi-arb)")
-
-# -- Render selected page -------------------------------------------------------
-try:
-    _PAGES[selected].render()
-except Exception as _page_exc:
-    import traceback as _tb
-    st.error(
-        f"⚠ Page error in **{selected}** — {type(_page_exc).__name__}: {_page_exc}\n\n"
-        "Other pages are unaffected. If this persists, check System (p10) for WS/DB status."
-    )
-    with st.expander("Stack trace", expanded=False):
-        st.code(_tb.format_exc(), language="python")
-
-# -- Auto-refresh (disabled only when BOTH DB is SQLite AND WS is offline — static data) --------
-_snapshot_mode = not health.get("db_connected", False) and health.get("db_mode") == "sqlite"
-_ws_live_for_refresh = ws_stats.get("connected", False)
-if auto_refresh and (not _snapshot_mode or _ws_live_for_refresh):
-    _next_key = "_app_next_refresh"
-    _now = time.time()
-    if _now >= st.session_state.get(_next_key, 0):
-        st.session_state[_next_key] = _now + 10
-        st.rerun()
-    else:
-        time.sleep(min(5.0, st.session_state[_next_key] - _now))
-        st.rerun()
+nav.run()

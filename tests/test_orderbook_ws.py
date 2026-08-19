@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_orderbook_ws.py
 ===========================
 Unit tests for the in-memory OrderBook and LivePriceCache classes
@@ -17,15 +17,15 @@ from unittest.mock import patch
 @pytest.fixture(autouse=True, scope="module")
 def _patch_db():
     with (
-        patch("feeds.websocket_client.session_scope"),
-        patch("feeds.websocket_client.insert_snapshot"),
-        patch("feeds.websocket_client.insert_order_book"),
-        patch("feeds.websocket_client.upsert_trade"),
+        patch("engine.feeds.websocket_client.session_scope"),
+        patch("engine.feeds.websocket_client.insert_snapshot"),
+        patch("engine.feeds.websocket_client.insert_order_book"),
+        patch("engine.feeds.websocket_client.upsert_trade"),
     ):
         yield
 
 
-from feeds.websocket_client import OrderBook, LivePriceCache, _cents
+from engine.feeds.websocket_client import OrderBook, LivePriceCache, _cents
 
 
 # ---------------------------------------------------------------------------

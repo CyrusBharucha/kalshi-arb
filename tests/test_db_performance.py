@@ -24,7 +24,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -37,7 +37,7 @@ class TestIndexesConstant:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.performance import INDEXES
+        from engine.database.performance import INDEXES
         self.indexes = INDEXES
 
     def test_is_list(self):
@@ -105,7 +105,7 @@ class TestTablesToAnalyze:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.performance import TABLES_TO_ANALYZE
+        from engine.database.performance import TABLES_TO_ANALYZE
         self.tables = TABLES_TO_ANALYZE
 
     def test_is_list(self):
@@ -162,23 +162,23 @@ class TestCreateIndexes:
 
     def test_returns_dict(self):
         eng = self._mock_engine_ok()
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import create_indexes
             result = create_indexes(concurrent=False)
         assert isinstance(result, dict)
 
     def test_has_required_keys(self):
         eng = self._mock_engine_ok()
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import create_indexes
             result = create_indexes(concurrent=False)
         for k in ("created", "skipped", "errors"):
             assert k in result
 
     def test_all_created_when_no_errors(self):
         eng = self._mock_engine_ok()
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import INDEXES, create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import INDEXES, create_indexes
             result = create_indexes(concurrent=False)
         assert result["created"] == len(INDEXES)
         assert result["errors"] == 0
@@ -186,24 +186,24 @@ class TestCreateIndexes:
 
     def test_skipped_when_already_exists(self):
         eng = self._mock_engine_raises("index already exists")
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import INDEXES, create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import INDEXES, create_indexes
             result = create_indexes(concurrent=False)
         assert result["skipped"] == len(INDEXES)
         assert result["errors"] == 0
 
     def test_errors_when_other_exception(self):
         eng = self._mock_engine_raises("some unexpected failure")
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import INDEXES, create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import INDEXES, create_indexes
             result = create_indexes(concurrent=False)
         assert result["errors"] == len(INDEXES)
         assert result["skipped"] == 0
 
     def test_counts_sum_to_total_indexes(self):
         eng = self._mock_engine_ok()
-        with patch("database.performance.get_engine", return_value=eng):
-            from database.performance import INDEXES, create_indexes
+        with patch("engine.database.performance.get_engine", return_value=eng):
+            from engine.database.performance import INDEXES, create_indexes
             result = create_indexes(concurrent=False)
         total = result["created"] + result["skipped"] + result["errors"]
         assert total == len(INDEXES)
@@ -217,30 +217,30 @@ class TestRunPerformanceOptimization:
     """run_performance_optimization() wraps create_indexes + run_analyze."""
 
     def test_returns_dict(self):
-        with patch("database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
-             patch("database.performance.run_analyze"):
-            from database.performance import run_performance_optimization
+        with patch("engine.database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
+             patch("engine.database.performance.run_analyze"):
+            from engine.database.performance import run_performance_optimization
             result = run_performance_optimization()
         assert isinstance(result, dict)
 
     def test_has_analyze_tables_key(self):
-        with patch("database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
-             patch("database.performance.run_analyze"):
-            from database.performance import run_performance_optimization
+        with patch("engine.database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
+             patch("engine.database.performance.run_analyze"):
+            from engine.database.performance import run_performance_optimization
             result = run_performance_optimization()
         assert "analyze_tables" in result
 
     def test_analyze_tables_matches_constant(self):
-        with patch("database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
-             patch("database.performance.run_analyze"):
-            from database.performance import run_performance_optimization, TABLES_TO_ANALYZE
+        with patch("engine.database.performance.create_indexes", return_value={"created": 14, "skipped": 0, "errors": 0}), \
+             patch("engine.database.performance.run_analyze"):
+            from engine.database.performance import run_performance_optimization, TABLES_TO_ANALYZE
             result = run_performance_optimization()
         assert result["analyze_tables"] == TABLES_TO_ANALYZE
 
     def test_created_key_propagated(self):
-        with patch("database.performance.create_indexes", return_value={"created": 7, "skipped": 7, "errors": 0}), \
-             patch("database.performance.run_analyze"):
-            from database.performance import run_performance_optimization
+        with patch("engine.database.performance.create_indexes", return_value={"created": 7, "skipped": 7, "errors": 0}), \
+             patch("engine.database.performance.run_analyze"):
+            from engine.database.performance import run_performance_optimization
             result = run_performance_optimization()
         assert result["created"] == 7
         assert result["skipped"] == 7

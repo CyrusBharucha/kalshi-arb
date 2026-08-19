@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_markets_classifier_extended.py
 ==========================================
 Unit tests for markets/classifier.py pure functions:
@@ -21,8 +21,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
     }):
         yield
 

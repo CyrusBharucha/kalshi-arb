@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_cross_asset_spread.py
 =================================
 Unit tests for compute_cross_market_spread and probability helper functions.
@@ -13,7 +13,7 @@ from __future__ import annotations
 import math
 import pytest
 
-from analysis.probability_engine import (
+from engine.analysis.probability_engine import (
     compute_cross_market_spread,
     commodity_threshold_probability,
     fx_threshold_probability,

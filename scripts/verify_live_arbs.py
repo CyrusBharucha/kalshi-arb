@@ -13,14 +13,17 @@ API to verify prices are real right now. Prints a verdict for each entry.
 from __future__ import annotations
 
 import json
-import math
 import sys
 import time
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-_KALSHI_BASE = "https://trading-api.kalshi.com/trade-api/v2"
+# Make the repo root importable when run as `python scripts/<name>.py`.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from engine.fees import kalshi_taker_fee  # noqa: E402
+
+_KALSHI_BASE = "https://api.elections.kalshi.com/trade-api/v2"
 
 
 def _kalshi_get(path: str, timeout: int = 6) -> dict:
@@ -31,7 +34,8 @@ def _kalshi_get(path: str, timeout: int = 6) -> dict:
 
 
 def _fee(p: float) -> float:
-    return min(0.035, math.ceil(0.07 * p * (1.0 - p) * 100) / 100)
+    """Kalshi taker fee per contract (shared implementation in engine.fees)."""
+    return kalshi_taker_fee(p)
 
 
 def _get_yes_ask(m: dict) -> float | None:

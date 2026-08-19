@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_synthesis_integration.py
 Phase 10: Tests for Synthesis WebSocket integration.
 
@@ -24,7 +24,7 @@ import pytest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from feeds.synthesis_live import (
+from engine.feeds.synthesis_live import (
     LiveOrderbookCache,
     LiveArbScanner,
     SynthesisWebSocketClient,
@@ -33,8 +33,8 @@ from feeds.synthesis_live import (
     RECONNECT_DELAY_BASE,
     RECONNECT_DELAY_MAX,
 )
-from feeds.orderbook_l2 import L2Cache
-from analysis.canadian_filter import (
+from engine.feeds.orderbook_l2 import L2Cache
+from engine.analysis.canadian_filter import (
     is_canadian,
     classify_market,
     filter_markets,
@@ -329,14 +329,18 @@ class TestReconnectLogic:
         assert delay == RECONNECT_DELAY_MAX
 
     def test_delay_resets_on_success(self):
-        """Simulated: after a successful connect, delay goes back to base."""
+        """Delay goes back to base once data arrives, not on the bare handshake.
+
+        A server that accepts the connection and then drops it (e.g. a bad
+        key) must keep backing off instead of being retried every 5s.
+        """
         cache  = LiveOrderbookCache()
         client = SynthesisWebSocketClient("sk_test", cache)
-        # Simulate the on_open callback resetting delay
         client._reconnect_delay = RECONNECT_DELAY_MAX
-        # on_open resets it
         ws_mock = MagicMock()
         client._on_open(ws_mock)
+        assert client._reconnect_delay == RECONNECT_DELAY_MAX
+        client._on_message(ws_mock, '{"response": {"orderbooks": []}}')
         assert client._reconnect_delay == RECONNECT_DELAY_BASE
 
     def test_initial_delay_is_base(self):

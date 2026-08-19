@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_implied_boc_probs.py
 =================================
 Tests for data/external_market_data.py::compute_implied_boc_probabilities.
@@ -25,7 +25,7 @@ _OIS = 0.045
 
 
 def _call(meeting_date=None, possible_rates=None, current_ois_rate=_OIS):
-    from feeds.external_market_data import compute_implied_boc_probabilities
+    from engine.feeds.external_market_data import compute_implied_boc_probabilities
     if meeting_date is None:
         meeting_date = datetime.now(timezone.utc) + timedelta(days=30)
     if possible_rates is None:

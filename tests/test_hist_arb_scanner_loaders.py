@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_hist_arb_scanner_loaders.py
 ========================================
 Unit tests for analysis/historical_arb_scanner loader functions:
@@ -18,10 +18,10 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
     }):
         yield
 
@@ -43,59 +43,59 @@ def _mock_session(return_df=None):
 
 class TestLoadRelationshipsWithCandles:
     def test_returns_dataframe(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         mock_ss, _, expected = _mock_session(pd.DataFrame({
             "market_id_1": ["A"], "market_id_2": ["B"],
             "relationship_type": ["mutually_exclusive"],
         }))
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
             result = load_relationships_with_candles()
         assert isinstance(result, pd.DataFrame)
 
     def test_calls_session_scope(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         mock_ss, _, _ = _mock_session()
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()):
             load_relationships_with_candles()
         mock_ss.assert_called_once()
 
     def test_calls_read_sql(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         mock_ss, _, _ = _mock_session()
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()) as mock_rs:
             load_relationships_with_candles()
         mock_rs.assert_called_once()
 
     def test_empty_returns_empty_df(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         mock_ss, _, _ = _mock_session()
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=pd.DataFrame()):
             result = load_relationships_with_candles()
         assert result.empty
 
     def test_returns_read_sql_result(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         expected = pd.DataFrame({"market_id_1": ["X"], "market_id_2": ["Y"]})
         mock_ss, _, _ = _mock_session()
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
             result = load_relationships_with_candles()
         assert len(result) == 1
         assert result["market_id_1"].iloc[0] == "X"
 
     def test_multiple_rows(self):
-        from analysis.historical_arb_scanner import load_relationships_with_candles
+        from engine.analysis.historical_arb_scanner import load_relationships_with_candles
         expected = pd.DataFrame({
             "market_id_1": ["A", "B", "C"],
             "market_id_2": ["D", "E", "F"],
         })
         mock_ss, _, _ = _mock_session()
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=expected):
             result = load_relationships_with_candles()
         assert len(result) == 3
 
@@ -106,19 +106,19 @@ class TestLoadRelationshipsWithCandles:
 
 class TestLoadPriceSeries:
     def test_empty_market_ids_returns_empty_df(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         result = load_price_series([])
         assert isinstance(result, pd.DataFrame)
         assert result.empty
 
     def test_empty_does_not_call_session_scope(self):
-        from analysis.historical_arb_scanner import load_price_series
-        with patch("analysis.historical_arb_scanner.session_scope") as mock_ss:
+        from engine.analysis.historical_arb_scanner import load_price_series
+        with patch("engine.analysis.historical_arb_scanner.session_scope") as mock_ss:
             load_price_series([])
         mock_ss.assert_not_called()
 
     def test_nonempty_calls_session_scope(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -131,13 +131,13 @@ class TestLoadPriceSeries:
             "yes_bid_close": [0.54],
             "yes_ask_close": [0.56],
         })
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=df):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=df):
             load_price_series(["MKT-A"])
         mock_ss.assert_called_once()
 
     def test_nonempty_calls_read_sql(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -150,13 +150,13 @@ class TestLoadPriceSeries:
             "yes_bid_close": [0.54],
             "yes_ask_close": [0.56],
         })
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=df) as mock_rs:
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=df) as mock_rs:
             load_price_series(["MKT-A"])
         mock_rs.assert_called_once()
 
     def test_returns_dataframe(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -169,13 +169,13 @@ class TestLoadPriceSeries:
             "yes_bid_close": [0.54],
             "yes_ask_close": [0.56],
         })
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=df):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=df):
             result = load_price_series(["MKT-A"])
         assert isinstance(result, pd.DataFrame)
 
     def test_price_close_coerced_to_numeric(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -188,13 +188,13 @@ class TestLoadPriceSeries:
             "yes_bid_close": [0.54],
             "yes_ask_close": [0.56],
         })
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=df):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=df):
             result = load_price_series(["MKT-A"])
         assert pd.api.types.is_float_dtype(result["price_close"])
 
     def test_volume_coerced_to_numeric(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -207,14 +207,14 @@ class TestLoadPriceSeries:
             "yes_bid_close": [0.54],
             "yes_ask_close": [0.56],
         })
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", return_value=df):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", return_value=df):
             result = load_price_series(["MKT-A"])
         assert pd.api.types.is_numeric_dtype(result["volume"])
 
     def test_default_period_interval_is_60(self):
         """Default period_interval=60 is passed to the SQL query as :pi."""
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -233,13 +233,13 @@ class TestLoadPriceSeries:
             captured_params.update(params or {})
             return df
 
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", side_effect=capture_read_sql):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", side_effect=capture_read_sql):
             load_price_series(["MKT-A"])
         assert captured_params.get("pi") == 60
 
     def test_custom_period_interval_forwarded(self):
-        from analysis.historical_arb_scanner import load_price_series
+        from engine.analysis.historical_arb_scanner import load_price_series
         mock_ss, _, _ = _mock_session()
         df = pd.DataFrame({
             "market_id": ["MKT-A"],
@@ -258,7 +258,7 @@ class TestLoadPriceSeries:
             captured_params.update(params or {})
             return df
 
-        with patch("analysis.historical_arb_scanner.session_scope", mock_ss), \
-             patch("analysis.historical_arb_scanner.pd.read_sql", side_effect=capture_read_sql):
+        with patch("engine.analysis.historical_arb_scanner.session_scope", mock_ss), \
+             patch("engine.analysis.historical_arb_scanner.pd.read_sql", side_effect=capture_read_sql):
             load_price_series(["MKT-A"], period_interval=5)
         assert captured_params.get("pi") == 5

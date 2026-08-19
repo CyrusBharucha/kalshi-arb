@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_relationship_detector_pure.py
 ==========================================
 Unit tests for pure helper functions in markets/relationship_detector.py:
@@ -20,8 +20,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
     }):
         yield

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_probability.py
 Tests for probability conversion / cross-asset engine.
 """
@@ -8,7 +8,7 @@ import math
 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-from analysis.probability_engine import (
+from engine.analysis.probability_engine import (
     boc_rate_implied_probability,
     boc_rate_distribution,
     fx_threshold_probability,

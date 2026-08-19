@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_live_orderbook_cache.py
 =====================================
 Unit tests for data/synthesis_live.py LiveOrderbookCache:
@@ -23,7 +23,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -32,7 +32,7 @@ class TestLiveOrderbookCache:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.synthesis_live import LiveOrderbookCache
+        from engine.feeds.synthesis_live import LiveOrderbookCache
         self.cls = LiveOrderbookCache
 
     def _delta(self, mid="KXTEST-YES", seq=1, yes_bid=0.40, yes_ask=0.45):

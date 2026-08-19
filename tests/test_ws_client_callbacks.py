@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_ws_client_callbacks.py
 ===================================
 Unit tests for the KalshiWebSocketClient callback interface.
@@ -26,10 +26,10 @@ def _patch_config_and_db(monkeypatch):
     monkeypatch.setenv("KALSHI_KEY_ID", "")
     monkeypatch.setenv("KALSHI_PRIVKEY_PATH", "")
     with (
-        patch("feeds.websocket_client.session_scope") as mock_scope,
-        patch("feeds.websocket_client.insert_snapshot"),
-        patch("feeds.websocket_client.insert_order_book"),
-        patch("feeds.websocket_client.upsert_trade"),
+        patch("engine.feeds.websocket_client.session_scope") as mock_scope,
+        patch("engine.feeds.websocket_client.insert_snapshot"),
+        patch("engine.feeds.websocket_client.insert_order_book"),
+        patch("engine.feeds.websocket_client.upsert_trade"),
     ):
         mock_session = MagicMock()
         mock_scope.return_value.__enter__ = MagicMock(return_value=mock_session)
@@ -39,7 +39,7 @@ def _patch_config_and_db(monkeypatch):
 
 def _make_client(on_seq_gap=None, on_price_update=None):
     """Build a KalshiWebSocketClient with test tickers (no auth, no DB)."""
-    from feeds.websocket_client import KalshiWebSocketClient
+    from engine.feeds.websocket_client import KalshiWebSocketClient
     return KalshiWebSocketClient(
         tickers=["TICKER-A", "TICKER-B"],
         authenticated=False,

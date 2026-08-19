@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_orderbook_snapshots.py
 ====================================
 Unit tests for data/websocket_client.py OrderBook.to_snapshot_rows()
@@ -32,14 +32,14 @@ def _patch_db():
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(session_scope=mock_ss),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(session_scope=mock_ss),
+        "engine.database.models": MagicMock(),
     }):
         yield
 
 
 def _make_book(market_id="MKT-TEST"):
-    from feeds.websocket_client import OrderBook
+    from engine.feeds.websocket_client import OrderBook
     return OrderBook(market_id)
 
 
@@ -132,7 +132,7 @@ class TestToSnapshotRows:
 
     def test_ob_depth_cap_applied(self):
         """Should not exceed OB_DEPTH levels per side."""
-        from feeds.websocket_client import OB_DEPTH
+        from engine.feeds.websocket_client import OB_DEPTH
         b = _make_book()
         # Add OB_DEPTH + 5 bids — only OB_DEPTH should appear
         for i in range(OB_DEPTH + 5):

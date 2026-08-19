@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_event_study_hypothesis.py
 ======================================
 Tests for hypothesis-testing helpers in cross_asset/event_study.py:
@@ -26,7 +26,7 @@ def _patch_db():
     repo_mock.get_external_data_series = MagicMock(return_value=pd.DataFrame())
 
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
     }):
         yield
@@ -38,7 +38,7 @@ def _patch_db():
 
 class TestSpreadMeanReversion:
     def _call(self, series):
-        from analysis.event_study import test_spread_mean_reversion
+        from engine.analysis.event_study import test_spread_mean_reversion
         return test_spread_mean_reversion(series)
 
     def test_insufficient_data_returns_error(self):
@@ -106,7 +106,7 @@ class TestSpreadMeanReversion:
 
 class TestSpreadVsLiquidity:
     def _call(self, spread, liquidity):
-        from analysis.event_study import test_spread_vs_liquidity
+        from engine.analysis.event_study import test_spread_vs_liquidity
         return test_spread_vs_liquidity(spread, liquidity)
 
     def test_insufficient_data_returns_error(self):

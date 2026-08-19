@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_historical_scanner_db_helpers.py
 ============================================
 Unit tests for arbitrage/historical_scanner DB helper functions:
@@ -22,7 +22,7 @@ import pytest
 def _patch_imports():
     """Patch heavy imports so module loads without real DB."""
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(get_engine=MagicMock()),
+        "engine.database.repository": MagicMock(get_engine=MagicMock()),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
     }):
         yield

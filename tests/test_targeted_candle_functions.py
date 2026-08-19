@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_targeted_candle_functions.py
 =========================================
 Unit tests for analysis/targeted_candle_pull:
@@ -19,10 +19,10 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
     }):
         yield
 
@@ -50,49 +50,49 @@ def _mock_row(market_id, ticker, status, trade_count=0):
 
 class TestGetCandidateMarkets:
     def test_returns_list(self):
-        from analysis.targeted_candle_pull import _get_candidate_markets
+        from engine.analysis.targeted_candle_pull import _get_candidate_markets
         mock_ss, mock_sess = _session_ctx()
         mock_sess.execute.return_value.fetchall.return_value = []
-        with patch("analysis.targeted_candle_pull.session_scope", mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", mock_ss):
             result = _get_candidate_markets()
         assert isinstance(result, list)
 
     def test_empty_returns_empty_list(self):
-        from analysis.targeted_candle_pull import _get_candidate_markets
+        from engine.analysis.targeted_candle_pull import _get_candidate_markets
         mock_ss, mock_sess = _session_ctx()
         mock_sess.execute.return_value.fetchall.return_value = []
-        with patch("analysis.targeted_candle_pull.session_scope", mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", mock_ss):
             result = _get_candidate_markets()
         assert result == []
 
     def test_calls_session_scope(self):
-        from analysis.targeted_candle_pull import _get_candidate_markets
+        from engine.analysis.targeted_candle_pull import _get_candidate_markets
         mock_ss, mock_sess = _session_ctx()
         mock_sess.execute.return_value.fetchall.return_value = []
-        with patch("analysis.targeted_candle_pull.session_scope", mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", mock_ss):
             _get_candidate_markets()
         mock_ss.assert_called_once()
 
     def test_rows_converted_to_dicts(self):
-        from analysis.targeted_candle_pull import _get_candidate_markets
+        from engine.analysis.targeted_candle_pull import _get_candidate_markets
         mock_ss, mock_sess = _session_ctx()
         rows = [_mock_row("MID-1", "TICK-1", "active", 100)]
         mock_sess.execute.return_value.fetchall.return_value = rows
-        with patch("analysis.targeted_candle_pull.session_scope", mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", mock_ss):
             result = _get_candidate_markets()
         assert len(result) == 1
         assert result[0]["ticker"] == "TICK-1"
         assert result[0]["status"] == "active"
 
     def test_multiple_rows(self):
-        from analysis.targeted_candle_pull import _get_candidate_markets
+        from engine.analysis.targeted_candle_pull import _get_candidate_markets
         mock_ss, mock_sess = _session_ctx()
         rows = [
             _mock_row("MID-1", "TICK-1", "active", 100),
             _mock_row("MID-2", "TICK-2", "finalized", 50),
         ]
         mock_sess.execute.return_value.fetchall.return_value = rows
-        with patch("analysis.targeted_candle_pull.session_scope", mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", mock_ss):
             result = _get_candidate_markets()
         assert len(result) == 2
 
@@ -108,46 +108,46 @@ class TestPullActiveCandles:
         return client
 
     def test_empty_tickers_returns_zero(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         client = self._make_client()
         result = pull_active_candles(client, [], 1000, 2000)
         assert result == 0
 
     def test_empty_tickers_no_client_call(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         client = self._make_client()
         pull_active_candles(client, [], 1000, 2000)
         client.get_candlesticks.assert_not_called()
 
     def test_single_ticker_calls_client(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         client = self._make_client({"TICK-A": []})
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=0):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=0):
             pull_active_candles(client, ["TICK-A"], 1000, 2000)
         client.get_candlesticks.assert_called_once()
 
     def test_empty_candle_data_returns_zero(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         client = self._make_client({"TICK-A": []})
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=0):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=0):
             result = pull_active_candles(client, ["TICK-A"], 1000, 2000)
         assert result == 0
 
     def test_exception_in_client_does_not_raise(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         client = MagicMock()
         client.get_candlesticks.side_effect = Exception("network error")
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=0):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=0):
             try:
                 result = pull_active_candles(client, ["TICK-A"], 1000, 2000)
             except Exception:
                 pytest.fail("pull_active_candles raised unexpectedly")
 
     def test_candles_parsed_and_flushed(self):
-        from analysis.targeted_candle_pull import pull_active_candles
+        from engine.analysis.targeted_candle_pull import pull_active_candles
         candle = {"end_ts": 1700000000, "yes_bid_close": 0.55, "close": 0.55, "volume": 100}
         client = self._make_client({"TICK-A": [candle]})
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=1) as mock_flush:
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=1) as mock_flush:
             result = pull_active_candles(client, ["TICK-A"], 1000, 2000)
         mock_flush.assert_called()
 
@@ -158,22 +158,22 @@ class TestPullActiveCandles:
 
 class TestPullHistoricalCandles:
     def test_empty_candles_returns_zero(self):
-        from analysis.targeted_candle_pull import pull_historical_candles
+        from engine.analysis.targeted_candle_pull import pull_historical_candles
         client = MagicMock()
         client.get_historical_candlesticks.return_value = {"candlesticks": []}
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=0):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=0):
             result = pull_historical_candles(client, "TICK-A", 1000, 2000)
         assert result == 0
 
     def test_exception_returns_zero(self):
-        from analysis.targeted_candle_pull import pull_historical_candles
+        from engine.analysis.targeted_candle_pull import pull_historical_candles
         client = MagicMock()
         client.get_historical_candlesticks.side_effect = Exception("timeout")
         result = pull_historical_candles(client, "TICK-A", 1000, 2000)
         assert result == 0
 
     def test_exception_does_not_raise(self):
-        from analysis.targeted_candle_pull import pull_historical_candles
+        from engine.analysis.targeted_candle_pull import pull_historical_candles
         client = MagicMock()
         client.get_historical_candlesticks.side_effect = Exception("timeout")
         try:
@@ -182,19 +182,19 @@ class TestPullHistoricalCandles:
             pytest.fail("pull_historical_candles raised unexpectedly")
 
     def test_calls_client_get_historical_candlesticks(self):
-        from analysis.targeted_candle_pull import pull_historical_candles
+        from engine.analysis.targeted_candle_pull import pull_historical_candles
         client = MagicMock()
         client.get_historical_candlesticks.return_value = {"candlesticks": []}
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=0):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=0):
             pull_historical_candles(client, "TICK-A", 1000, 2000)
         client.get_historical_candlesticks.assert_called_once()
 
     def test_returns_flush_result(self):
-        from analysis.targeted_candle_pull import pull_historical_candles
+        from engine.analysis.targeted_candle_pull import pull_historical_candles
         candle = {"end_ts": 1700000000, "close": 0.55, "volume": 100}
         client = MagicMock()
         client.get_historical_candlesticks.return_value = {"candlesticks": [candle]}
-        with patch("analysis.targeted_candle_pull._flush_candles", return_value=5):
+        with patch("engine.analysis.targeted_candle_pull._flush_candles", return_value=5):
             result = pull_historical_candles(client, "TICK-A", 1000, 2000)
         assert result == 5
 
@@ -213,58 +213,58 @@ class TestRunTargetedCandlePull:
         return markets
 
     def test_returns_dict(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull()
         assert isinstance(result, dict)
 
     def test_has_required_keys(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull()
         for key in ("active_markets", "finalized_markets", "total_candles",
                     "period_interval", "lookback_days"):
             assert key in result
 
     def test_empty_markets_returns_zero_candles(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull()
         assert result["total_candles"] == 0
 
     def test_active_market_count_correct(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
         markets = self._base_markets(active=3, finalized=2)
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=markets), \
-             patch("analysis.targeted_candle_pull.pull_active_candles", return_value=10), \
-             patch("analysis.targeted_candle_pull.pull_historical_candles", return_value=5), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=markets), \
+             patch("engine.analysis.targeted_candle_pull.pull_active_candles", return_value=10), \
+             patch("engine.analysis.targeted_candle_pull.pull_historical_candles", return_value=5), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull()
         assert result["active_markets"] == 3
 
     def test_finalized_market_count_correct(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
         markets = self._base_markets(active=3, finalized=2)
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=markets), \
-             patch("analysis.targeted_candle_pull.pull_active_candles", return_value=10), \
-             patch("analysis.targeted_candle_pull.pull_historical_candles", return_value=5), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=markets), \
+             patch("engine.analysis.targeted_candle_pull.pull_active_candles", return_value=10), \
+             patch("engine.analysis.targeted_candle_pull.pull_historical_candles", return_value=5), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull()
         assert result["finalized_markets"] == 2
 
     def test_period_interval_in_result(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull(period_interval=5)
         assert result["period_interval"] == 5
 
     def test_lookback_days_in_result(self):
-        from analysis.targeted_candle_pull import run_targeted_candle_pull
-        with patch("analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
-             patch("analysis.targeted_candle_pull.KalshiClient"):
+        from engine.analysis.targeted_candle_pull import run_targeted_candle_pull
+        with patch("engine.analysis.targeted_candle_pull._get_candidate_markets", return_value=[]), \
+             patch("engine.analysis.targeted_candle_pull.KalshiClient"):
             result = run_targeted_candle_pull(lookback_days=14)
         assert result["lookback_days"] == 14

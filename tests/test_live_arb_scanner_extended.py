@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_live_arb_scanner_extended.py
 =========================================
 Extended unit tests for data/synthesis_live.py LiveArbScanner._evaluate()
@@ -28,13 +28,13 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
 def _make_scanner_with_cache(cache):
     """Build LiveArbScanner with a real or mock L2Cache, no rels."""
-    from feeds.synthesis_live import LiveArbScanner
+    from engine.feeds.synthesis_live import LiveArbScanner
     scanner = LiveArbScanner.__new__(LiveArbScanner)
     scanner.cache = cache
     scanner._by_market = {}
@@ -192,7 +192,7 @@ class TestOnUpdate:
     """on_update() is a generator yielding opportunities for each related market."""
 
     def _scanner_with_rels(self, rels):
-        from feeds.synthesis_live import LiveArbScanner
+        from engine.feeds.synthesis_live import LiveArbScanner
         cache = MagicMock()
         scanner = LiveArbScanner.__new__(LiveArbScanner)
         scanner.cache = cache

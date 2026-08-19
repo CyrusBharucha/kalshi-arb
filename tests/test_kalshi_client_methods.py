@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_kalshi_client_methods.py
 =====================================
 Unit tests for data/kalshi_client.KalshiClient public API methods.
@@ -34,8 +34,8 @@ def _patch_imports():
             SNAPSHOT_INTERVAL_S=5,
             ORDERBOOK_DEPTH=5,
         ),
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "cryptography.hazmat.primitives.hashes": MagicMock(),
         "cryptography.hazmat.primitives.serialization": MagicMock(),
         "cryptography.hazmat.primitives.asymmetric": MagicMock(),
@@ -45,7 +45,7 @@ def _patch_imports():
 
 
 def _client():
-    from feeds.kalshi_client import KalshiClient
+    from engine.feeds.kalshi_client import KalshiClient
     c = KalshiClient(authenticated=False)
     return c
 
@@ -166,7 +166,7 @@ class TestRequireAuth:
             c._require_auth()
 
     def test_no_raise_when_authenticated(self):
-        from feeds.kalshi_client import KalshiClient
+        from engine.feeds.kalshi_client import KalshiClient
         c = KalshiClient.__new__(KalshiClient)
         c._authenticated = True
         c._require_auth()   # should not raise

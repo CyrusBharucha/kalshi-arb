@@ -66,16 +66,24 @@ kalshi_historical/
 !data/live_arb_log.jsonl
 
 # ── Runtime / cache files (generated at run-time, not source) ────────────────
-dashboard/live_arbs.db
-dashboard/dashboard.db
-data/synthesis_markets_cache.json
+# (synthesis_markets_cache.json: see bottom of file)
 data/ws_predict_cache.json
-*.db
 *.db-shm
 *.db-wal
+*.db
+# Keep seeded arb databases in git (real scan data for dashboard)
+!dashboard/live_arbs.db
+!dashboard/dashboard.db
 
 .streamlit/secrets.toml
 
 # ── Scratch / local dev ─────────────────────────────────────────────────────
 scratch_*.txt
 *.bat
+
+# ── Synthesis market cache ───────────────────────────────────────────────────
+# Rebuilt at runtime from the Synthesis API (with its fetch time recorded).
+# The committed copy was months old; untrack it with:
+#   git rm --cached data/synthesis_markets_cache.json
+data/synthesis_markets_cache.json
+data/synthesis_markets_cache.json.tmp

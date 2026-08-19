@@ -2,6 +2,9 @@
 import os
 import psycopg2
 
+import logging as _logging
+_log = _logging.getLogger(__name__)
+
 
 def get_db_conn():
     """Return a live psycopg2 connection or None if DB is unavailable."""
@@ -15,7 +18,7 @@ def get_db_conn():
             import streamlit as st
             url = (st.secrets.get("DATABASE_URL") or "").strip()
         except Exception:
-            pass
+            _log.debug("Streamlit secrets unavailable for DATABASE_URL", exc_info=True)
     if not url:
         return None
     try:

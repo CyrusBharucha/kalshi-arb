@@ -18,6 +18,11 @@ Environment variables:
     SCAN_DURATION         — total scan seconds (default 420 = 7 min)
     WARMUP_SECONDS        — seconds before scanning starts (default 60)
     MIN_NET_CENTS         — minimum net edge to record   (default 10)
+
+Every run overwrites data/scan_status_synthesis.json with what happened
+(tickers, books received, arbs, errors). The run exits non-zero — failing
+the GitHub Actions job so GitHub emails the owner — when the API key is
+rejected or the WebSocket delivers no order books at all.
 """
 from __future__ import annotations
 
@@ -29,6 +34,7 @@ import re
 import sys
 import threading
 import time
+import urllib.error
 import urllib.request
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -64,6 +70,7 @@ MAX_GROSS_EDGE = 0.10                                            # >10% is noise
 
 _ROOT        = Path(__file__).resolve().parent.parent
 OUTPUT_FILE  = _ROOT / "data" / "live_arb_log.jsonl"
+STATUS_FILE  = _ROOT / "data" / "scan_status_synthesis.json"
 WS_URL       = "wss://synthesis.trade/api/v1/orderbook/ws"
 
 # ---------------------------------------------------------------------------
@@ -134,12 +141,21 @@ class OrderbookState:
 # Market list discovery
 # ---------------------------------------------------------------------------
 _SYNTHESIS_BASE = "https://synthesis.trade"
-_KALSHI_MARKETS = "https://trading-api.kalshi.com/trade-api/v2/markets"
+# trading-api.kalshi.com is the retired host; the public API lives here now.
+_KALSHI_MARKETS = "https://api.elections.kalshi.com/trade-api/v2/markets"
 _JUNK_PREFIXES  = ("KXMVECROSSCATEGORY",)
 
 
+class SynthesisAuthError(RuntimeError):
+    """Synthesis rejected SYNTHESIS_SECRET_KEY (HTTP 401/403)."""
+
+
 def _fetch_synthesis_tickers(secret: str) -> list[str]:
-    """Fetch all open Kalshi market tickers from Synthesis REST API."""
+    """Fetch all open Kalshi market tickers from Synthesis REST API.
+
+    Raises SynthesisAuthError when the key is rejected, so the job fails
+    loudly instead of quietly falling back.
+    """
     headers = {"X-PROJECT-API-KEY": secret, "User-Agent": "kalshi-arb"}
     tickers: list[str] = []
     offset = 0
@@ -151,13 +167,22 @@ def _fetch_synthesis_tickers(secret: str) -> list[str]:
                     f"{_SYNTHESIS_BASE}/api/v1/kalshi/markets?limit=250&offset={offset}",
                     headers=headers, timeout=30,
                 )
+                if r.status_code in (401, 403):
+                    raise SynthesisAuthError(f"HTTP {r.status_code} from Synthesis REST")
                 r.raise_for_status()
                 batch = r.json().get("response", [])
             else:
                 url = f"{_SYNTHESIS_BASE}/api/v1/kalshi/markets?limit=250&offset={offset}"
                 req = urllib.request.Request(url, headers=headers)
-                with urllib.request.urlopen(req, timeout=30) as resp:
-                    batch = json.loads(resp.read()).get("response", [])
+                try:
+                    with urllib.request.urlopen(req, timeout=30) as resp:
+                        batch = json.loads(resp.read()).get("response", [])
+                except urllib.error.HTTPError as he:
+                    if he.code in (401, 403):
+                        raise SynthesisAuthError(f"HTTP {he.code} from Synthesis REST") from he
+                    raise
+        except SynthesisAuthError:
+            raise
         except Exception as exc:
             logger.warning("Synthesis fetch error at offset=%d: %s — stopping", offset, exc)
             break
@@ -220,6 +245,8 @@ class Scanner:
         self._seen: dict[str, float] = {}   # key -> last_detected timestamp
         self._lock    = threading.Lock()
         self._ws: websocket.WebSocketApp | None = None
+        self.auth_failed = False
+        self.errors: list[str] = []
 
     # -- WebSocket handlers ----------------------------------------------------
 
@@ -236,7 +263,18 @@ class Scanner:
             msg = json.loads(raw)
         except Exception:
             return
+        if not isinstance(msg, dict):
+            return
+        if msg.get("error") or msg.get("success") is False:
+            err = str(msg.get("error") or msg.get("message") or msg)[:200]
+            logger.warning("Synthesis server error message: %s", err)
+            self.errors.append(f"server: {err}")
+            if any(k in err.lower() for k in ("unauthor", "forbidden", "api key", "invalid key")):
+                self.auth_failed = True
+            return
         resp = msg.get("response", {})
+        if not isinstance(resp, dict):
+            return
 
         if "delta" in resp:
             d = resp["delta"]
@@ -280,9 +318,19 @@ class Scanner:
             self._state.apply(mid, ya, na)
 
     def _on_error(self, ws, err):
-        logger.warning("WS error: %s", err)
+        status = getattr(err, "status_code", None)
+        if status in (401, 403):
+            self.auth_failed = True
+            logger.error("WS handshake rejected with HTTP %s — SYNTHESIS_SECRET_KEY "
+                         "is invalid or expired", status)
+        else:
+            logger.warning("WS error: %s", err)
+        self.errors.append(f"{type(err).__name__}: {err}"[:200])
 
     def _on_close(self, ws, code, msg):
+        if code in (1008, 4001, 4003):
+            self.auth_failed = True
+            logger.error("WS closed by server with code=%s (%s) — likely auth", code, msg)
         logger.info("WS closed (code=%s)", code)
 
     # -- Scanner loop ----------------------------------------------------------
@@ -333,6 +381,10 @@ class Scanner:
 
     # -- Main run (blocks) -----------------------------------------------------
 
+    @property
+    def books_seen(self) -> int:
+        return len(self._state.snapshot())
+
     def run(self) -> list[dict]:
         self._ws = websocket.WebSocketApp(
             WS_URL,
@@ -353,6 +405,16 @@ class Scanner:
         time.sleep(WARMUP_SECONDS)
         logger.info("Books received so far: %d (msg_count=%d)",
                     len(self._state.snapshot()), self._state.msg_count)
+        if not self._state.snapshot():
+            # No point scanning an empty book for 6 more minutes.
+            logger.error("No order books after %ds warmup (auth_failed=%s, errors=%s)",
+                         WARMUP_SECONDS, self.auth_failed, self.errors[-3:])
+            if self._ws:
+                try:
+                    self._ws.close()
+                except Exception:
+                    pass
+            return []
 
         # Scan loop for the remaining time
         deadline = time.time() + (SCAN_DURATION - WARMUP_SECONDS)
@@ -390,33 +452,83 @@ def write_jsonl(records: list[dict]) -> Path:
 # ---------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------
+def write_status(status: dict) -> None:
+    """Overwrite the per-run status file (always written, even with 0 arbs)."""
+    STATUS_FILE.parent.mkdir(parents=True, exist_ok=True)
+    STATUS_FILE.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n")
+
+
 def main() -> int:
+    t0 = time.time()
+    status: dict = {
+        "scanner": "synthesis",
+        "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "status": "error",
+        "error": None,
+        "ticker_source": None,
+        "tickers": 0,
+        "books_seen": 0,
+        "arbs": 0,
+        "duration_s": 0.0,
+    }
+
+    def _finish(code: int) -> int:
+        status["duration_s"] = round(time.time() - t0, 1)
+        write_status(status)
+        return code
+
     secret = os.environ.get("SYNTHESIS_SECRET_KEY", "").strip()
     if not secret:
-        logger.error("SYNTHESIS_SECRET_KEY not set — aborting.")
-        return 1
+        logger.error("SYNTHESIS_SECRET_KEY not set — add it under the repo's "
+                     "Settings > Secrets and variables > Actions.")
+        status["error"] = "SYNTHESIS_SECRET_KEY not set"
+        return _finish(1)
 
     # Discover markets
-    tickers = _fetch_synthesis_tickers(secret)
+    try:
+        tickers = _fetch_synthesis_tickers(secret)
+        status["ticker_source"] = "synthesis"
+    except SynthesisAuthError as exc:
+        logger.error("Synthesis rejected SYNTHESIS_SECRET_KEY (%s). The key has probably "
+                     "expired — generate a new one and update the GitHub Actions secret.", exc)
+        status.update(status="auth_failed", error=str(exc))
+        return _finish(2)
     if not tickers:
         logger.warning("Synthesis REST returned nothing — falling back to Kalshi public API")
         tickers = _fetch_kalshi_tickers(limit=2000)
+        status["ticker_source"] = "kalshi_fallback"
+    status["tickers"] = len(tickers)
     if not tickers:
         logger.error("No markets found — cannot scan.")
-        return 1
+        status["error"] = "no tickers from Synthesis or Kalshi"
+        return _finish(1)
 
     logger.info("Starting scanner: %d tickers, warmup=%ds, duration=%ds",
                 len(tickers), WARMUP_SECONDS, SCAN_DURATION)
 
     scanner = Scanner(secret=secret, tickers=tickers)
     records = scanner.run()
+    status["books_seen"] = scanner.books_seen
+    status["arbs"] = len(records)
 
-    if not records:
+    if scanner.books_seen == 0:
+        if scanner.auth_failed:
+            status.update(status="auth_failed",
+                          error="WebSocket rejected SYNTHESIS_SECRET_KEY")
+            logger.error("WebSocket rejected the API key — update SYNTHESIS_SECRET_KEY.")
+            return _finish(2)
+        status["error"] = ("WebSocket delivered no order books; last errors: "
+                           + "; ".join(scanner.errors[-3:]) if scanner.errors
+                           else "WebSocket delivered no order books")
+        logger.error("%s", status["error"])
+        return _finish(3)
+
+    status.update(status="ok", error=None)
+    if records:
+        write_jsonl(records)
+    else:
         logger.info("No arbs detected this run.")
-        return 0
-
-    write_jsonl(records)
-    return 0
+    return _finish(0)
 
 
 if __name__ == "__main__":

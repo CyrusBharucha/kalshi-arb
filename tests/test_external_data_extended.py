@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_external_data_extended.py
 =====================================
 Extended unit tests for data/external_market_data.py.
@@ -39,23 +39,23 @@ class TestFetchFredSeries:
 
     def _run(self, observations, *, api_key="TESTKEY"):
         mock_scope, mock_session = _make_scope()
-        with patch("feeds.external_market_data._get_json") as mock_http, \
-             patch("feeds.external_market_data.session_scope", mock_scope), \
-             patch("feeds.external_market_data.upsert_external_data") as mock_upsert, \
-             patch("feeds.external_market_data.log_ingestion"), \
-             patch("feeds.external_market_data.config") as mock_cfg:
+        with patch("engine.feeds.external_market_data._get_json") as mock_http, \
+             patch("engine.feeds.external_market_data.session_scope", mock_scope), \
+             patch("engine.feeds.external_market_data.upsert_external_data") as mock_upsert, \
+             patch("engine.feeds.external_market_data.log_ingestion"), \
+             patch("engine.feeds.external_market_data.config") as mock_cfg:
             mock_cfg.FRED_API_KEY = api_key
             mock_cfg.FRED_BASE_URL = "https://api.stlouisfed.org/fred"
             mock_http.return_value = {"observations": observations}
-            from feeds.external_market_data import fetch_fred_series
+            from engine.feeds.external_market_data import fetch_fred_series
             n = fetch_fred_series("DGS10", "US_10Y", "government_bond", "10Y")
         return n, mock_upsert
 
     def test_returns_zero_without_api_key(self):
         mock_scope, _ = _make_scope()
-        with patch("feeds.external_market_data.config") as mock_cfg:
+        with patch("engine.feeds.external_market_data.config") as mock_cfg:
             mock_cfg.FRED_API_KEY = ""
-            from feeds.external_market_data import fetch_fred_series
+            from engine.feeds.external_market_data import fetch_fred_series
             n = fetch_fred_series("DGS10", "US_10Y", "government_bond", "10Y")
         assert n == 0
 
@@ -116,22 +116,22 @@ class TestFetchEiaWti:
 
     def _run_wti(self, response_data, *, api_key="TESTKEY"):
         mock_scope, _ = _make_scope()
-        with patch("feeds.external_market_data._get_json") as mock_http, \
-             patch("feeds.external_market_data.session_scope", mock_scope), \
-             patch("feeds.external_market_data.upsert_external_data") as mock_upsert, \
-             patch("feeds.external_market_data.log_ingestion"), \
-             patch("feeds.external_market_data.config") as mock_cfg:
+        with patch("engine.feeds.external_market_data._get_json") as mock_http, \
+             patch("engine.feeds.external_market_data.session_scope", mock_scope), \
+             patch("engine.feeds.external_market_data.upsert_external_data") as mock_upsert, \
+             patch("engine.feeds.external_market_data.log_ingestion"), \
+             patch("engine.feeds.external_market_data.config") as mock_cfg:
             mock_cfg.EIA_API_KEY = api_key
             mock_cfg.EIA_BASE_URL = "https://api.eia.gov/v2"
             mock_http.return_value = response_data
-            from feeds.external_market_data import fetch_eia_wti
+            from engine.feeds.external_market_data import fetch_eia_wti
             n = fetch_eia_wti()
         return n, mock_upsert
 
     def test_returns_zero_without_api_key(self):
-        with patch("feeds.external_market_data.config") as mock_cfg:
+        with patch("engine.feeds.external_market_data.config") as mock_cfg:
             mock_cfg.EIA_API_KEY = ""
-            from feeds.external_market_data import fetch_eia_wti
+            from engine.feeds.external_market_data import fetch_eia_wti
             n = fetch_eia_wti()
         assert n == 0
 
@@ -184,7 +184,7 @@ class TestBocSeriesStructure:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.external_market_data import BOC_SERIES
+        from engine.feeds.external_market_data import BOC_SERIES
         self.boc = BOC_SERIES
 
     def test_is_dict(self):
@@ -207,7 +207,7 @@ class TestFredSeriesStructure:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.external_market_data import FRED_SERIES
+        from engine.feeds.external_market_data import FRED_SERIES
         self.fred = FRED_SERIES
 
     def test_is_dict(self):

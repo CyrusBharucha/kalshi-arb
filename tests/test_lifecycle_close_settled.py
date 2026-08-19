@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_lifecycle_close_settled.py
 =======================================
 Unit tests for arbitrage/lifecycle.OpportunityLifecycle.close_settled():
@@ -20,7 +20,7 @@ import pytest
 @pytest.fixture(autouse=True)
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(get_engine=MagicMock()),
+        "engine.database.repository": MagicMock(get_engine=MagicMock()),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
     }):
         yield

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_relationship_runner_candidate_summary.py
 =====================================================
 Unit tests for get_candidate_summary() and _process_event() in
@@ -18,7 +18,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -51,7 +51,7 @@ class TestGetCandidateSummary:
         return mock_session
 
     def test_required_keys_present(self):
-        from analysis.relationship_runner import get_candidate_summary
+        from engine.analysis.relationship_runner import get_candidate_summary
         mock_ctx = MagicMock()
         mock_session = MagicMock()
         # Mock execute to return consistent results
@@ -60,13 +60,13 @@ class TestGetCandidateSummary:
         mock_session.execute.return_value.scalar.return_value = 60
         mock_ctx.__enter__ = MagicMock(return_value=mock_session)
         mock_ctx.__exit__ = MagicMock(return_value=False)
-        with patch("analysis.relationship_runner.session_scope", return_value=mock_ctx):
+        with patch("engine.analysis.relationship_runner.session_scope", return_value=mock_ctx):
             result = get_candidate_summary()
         for key in ("total_relationships", "by_type", "candidate_markets"):
             assert key in result, f"Missing key: {key}"
 
     def test_by_type_is_dict(self):
-        from analysis.relationship_runner import get_candidate_summary
+        from engine.analysis.relationship_runner import get_candidate_summary
         mock_ctx = MagicMock()
         mock_session = MagicMock()
         mock_session.execute.return_value.fetchall.return_value = [
@@ -75,24 +75,24 @@ class TestGetCandidateSummary:
         mock_session.execute.return_value.scalar.return_value = 60
         mock_ctx.__enter__ = MagicMock(return_value=mock_session)
         mock_ctx.__exit__ = MagicMock(return_value=False)
-        with patch("analysis.relationship_runner.session_scope", return_value=mock_ctx):
+        with patch("engine.analysis.relationship_runner.session_scope", return_value=mock_ctx):
             result = get_candidate_summary()
         assert isinstance(result["by_type"], dict)
 
     def test_empty_rows_gives_empty_by_type(self):
-        from analysis.relationship_runner import get_candidate_summary
+        from engine.analysis.relationship_runner import get_candidate_summary
         mock_ctx = MagicMock()
         mock_session = MagicMock()
         mock_session.execute.return_value.fetchall.return_value = []
         mock_session.execute.return_value.scalar.return_value = 0
         mock_ctx.__enter__ = MagicMock(return_value=mock_session)
         mock_ctx.__exit__ = MagicMock(return_value=False)
-        with patch("analysis.relationship_runner.session_scope", return_value=mock_ctx):
+        with patch("engine.analysis.relationship_runner.session_scope", return_value=mock_ctx):
             result = get_candidate_summary()
         assert result["by_type"] == {}
 
     def test_by_type_maps_rtype_to_count(self):
-        from analysis.relationship_runner import get_candidate_summary
+        from engine.analysis.relationship_runner import get_candidate_summary
         mock_ctx = MagicMock()
         mock_session = MagicMock()
         mock_session.execute.return_value.fetchall.return_value = [
@@ -101,7 +101,7 @@ class TestGetCandidateSummary:
         mock_session.execute.return_value.scalar.return_value = 10
         mock_ctx.__enter__ = MagicMock(return_value=mock_session)
         mock_ctx.__exit__ = MagicMock(return_value=False)
-        with patch("analysis.relationship_runner.session_scope", return_value=mock_ctx):
+        with patch("engine.analysis.relationship_runner.session_scope", return_value=mock_ctx):
             result = get_candidate_summary()
         assert result["by_type"].get("complement") == 7
         assert result["by_type"].get("threshold_order") == 3
@@ -124,7 +124,7 @@ class TestProcessEventSmall:
         ]
 
     def test_empty_markets_does_nothing(self):
-        from analysis.relationship_runner import _process_event, RunStats
+        from engine.analysis.relationship_runner import _process_event, RunStats
         stats = RunStats()
         candidates = set()
         batch = []
@@ -136,34 +136,34 @@ class TestProcessEventSmall:
         assert len(batch) == 0
 
     def test_complement_only_does_not_add_to_candidates(self):
-        from analysis.relationship_runner import _process_event, RunStats
+        from engine.analysis.relationship_runner import _process_event, RunStats
         stats = RunStats()
         candidates = set()
         batch = []
         markets = self._make_markets(2)
         fake_rels = [{"relationship_type": "complement", "market_id_1": "A",
                       "market_id_2": "B", "confidence": 1.0}]
-        with patch("analysis.relationship_runner.detect_all_relationships_for_event",
+        with patch("engine.analysis.relationship_runner.detect_all_relationships_for_event",
                    return_value=fake_rels):
             _process_event("EVT-X", markets, stats, candidates, batch)
         # complement-only → no candidate event added
         assert "EVT-X" not in candidates
 
     def test_non_trivial_rel_adds_to_candidates(self):
-        from analysis.relationship_runner import _process_event, RunStats
+        from engine.analysis.relationship_runner import _process_event, RunStats
         stats = RunStats()
         candidates = set()
         batch = []
         markets = self._make_markets(2)
         fake_rels = [{"relationship_type": "mutually_exclusive",
                       "market_id_1": "A", "market_id_2": "B", "confidence": 0.9}]
-        with patch("analysis.relationship_runner.detect_all_relationships_for_event",
+        with patch("engine.analysis.relationship_runner.detect_all_relationships_for_event",
                    return_value=fake_rels):
             _process_event("EVT-X", markets, stats, candidates, batch)
         assert "EVT-X" in candidates
 
     def test_rels_found_incremented(self):
-        from analysis.relationship_runner import _process_event, RunStats
+        from engine.analysis.relationship_runner import _process_event, RunStats
         stats = RunStats()
         candidates = set()
         batch = []
@@ -174,20 +174,20 @@ class TestProcessEventSmall:
             {"relationship_type": "mutually_exclusive", "market_id_1": "A",
              "market_id_2": "B", "confidence": 0.9},
         ]
-        with patch("analysis.relationship_runner.detect_all_relationships_for_event",
+        with patch("engine.analysis.relationship_runner.detect_all_relationships_for_event",
                    return_value=fake_rels):
             _process_event("EVT-X", markets, stats, candidates, batch)
         assert stats.rels_found == 2
 
     def test_rels_appended_to_batch(self):
-        from analysis.relationship_runner import _process_event, RunStats
+        from engine.analysis.relationship_runner import _process_event, RunStats
         stats = RunStats()
         candidates = set()
         batch = []
         markets = self._make_markets(2)
         fake_rels = [{"relationship_type": "complement", "market_id_1": "A",
                       "market_id_2": "B", "confidence": 1.0}]
-        with patch("analysis.relationship_runner.detect_all_relationships_for_event",
+        with patch("engine.analysis.relationship_runner.detect_all_relationships_for_event",
                    return_value=fake_rels):
             _process_event("EVT-X", markets, stats, candidates, batch)
         assert len(batch) == 1

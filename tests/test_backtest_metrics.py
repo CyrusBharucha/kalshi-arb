@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from backtest.metrics import compute_performance_metrics
+from engine.backtest.metrics import compute_performance_metrics
 
 
 # ---------------------------------------------------------------------------

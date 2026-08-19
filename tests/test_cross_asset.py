@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_cross_asset.py
 ==========================
 Unit tests for cross_asset/probability_engine.py.
@@ -15,7 +15,7 @@ from __future__ import annotations
 import pytest
 import numpy as np
 
-from analysis.probability_engine import (
+from engine.analysis.probability_engine import (
     boc_rate_implied_probability,
     boc_rate_distribution,
     fx_implied_probability,

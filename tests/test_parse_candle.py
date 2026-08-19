@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_parse_candle.py
 ============================
 Unit tests for analysis/targeted_candle_pull.py _parse_candle().
@@ -29,16 +29,16 @@ import pytest
 def _patch_imports():
     """Patch external imports so targeted_candle_pull can be imported."""
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
-        "feeds.kalshi_client": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
         "config": MagicMock(),
     }):
         yield
 
 
 def _parse(ticker, candle_dict, period_interval=60):
-    from analysis.targeted_candle_pull import _parse_candle
+    from engine.analysis.targeted_candle_pull import _parse_candle
     return _parse_candle(ticker, candle_dict, period_interval)
 
 

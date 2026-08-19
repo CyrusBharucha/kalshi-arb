@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_relationship_runner_stats.py
 =========================================
 Unit tests for analysis/relationship_runner.py RunStats dataclass.
@@ -23,15 +23,15 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "engine.relationship_detector": MagicMock(),
     }):
         yield
 
 
 def _make_stats():
-    from analysis.relationship_runner import RunStats
+    from engine.analysis.relationship_runner import RunStats
     return RunStats()
 
 

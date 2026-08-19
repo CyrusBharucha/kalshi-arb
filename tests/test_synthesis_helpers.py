@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_synthesis_helpers.py
 ================================
 Unit tests for pure-logic helpers in data/synthesis_live.py:
@@ -19,7 +19,7 @@ class TestSynthesisConstants:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.synthesis_live import (
+        from engine.feeds.synthesis_live import (
             WS_URL, KALSHI_FEE_PCT, MAX_FEE,
             RECONNECT_DELAY_BASE, RECONNECT_DELAY_MAX, HEARTBEAT_INTERVAL
         )
@@ -57,7 +57,7 @@ class TestTopOfBook:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.synthesis_live import TopOfBook
+        from engine.feeds.synthesis_live import TopOfBook
         self.TopOfBook = TopOfBook
 
     def _make(self, **kwargs):
@@ -110,7 +110,7 @@ class TestKalshiFee:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.synthesis_live import _kalshi_fee
+        from engine.feeds.synthesis_live import _kalshi_fee
         self.fn = _kalshi_fee
 
     def test_returns_float(self):
@@ -129,7 +129,7 @@ class TestKalshiFee:
 
     def test_fee_capped_at_max_fee(self):
         """Fee is capped at MAX_FEE = 0.035."""
-        from feeds.synthesis_live import MAX_FEE
+        from engine.feeds.synthesis_live import MAX_FEE
         for p in [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]:
             assert self.fn(p) <= MAX_FEE + 1e-9
 

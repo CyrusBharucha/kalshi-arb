@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/historical_scanner.py
 ================================
 Scans the `l2_snapshots` table for historical arbitrage opportunities,
@@ -63,7 +63,7 @@ sys.path.insert(0, __import__("pathlib").Path(__file__).resolve().parent.parent.
 
 from sqlalchemy import text
 
-from database.repository import get_engine
+from engine.database.repository import get_engine
 from engine.lifecycle import _kalshi_fee, _depth_qty_from_book
 
 log = logging.getLogger(__name__)

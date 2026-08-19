@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_kalshi_client_private_key.py
 ==========================================
 Unit tests for data/kalshi_client.py _load_private_key():
@@ -18,26 +18,26 @@ class TestLoadPrivateKeyErrors:
     """_load_private_key(): error paths."""
 
     def test_missing_file_raises_file_not_found(self, tmp_path):
-        from feeds.kalshi_client import _load_private_key
+        from engine.feeds.kalshi_client import _load_private_key
         missing = str(tmp_path / "nonexistent.pem")
         with pytest.raises(FileNotFoundError):
             _load_private_key(missing)
 
     def test_error_message_contains_path(self, tmp_path):
-        from feeds.kalshi_client import _load_private_key
+        from engine.feeds.kalshi_client import _load_private_key
         missing = str(tmp_path / "nonexistent.pem")
         with pytest.raises(FileNotFoundError) as exc_info:
             _load_private_key(missing)
         assert str(missing) in str(exc_info.value)
 
     def test_valid_path_calls_load_pem(self, tmp_path):
-        from feeds.kalshi_client import _load_private_key
+        from engine.feeds.kalshi_client import _load_private_key
         # Create a real (but dummy) file so exists() returns True
         pem_file = tmp_path / "key.pem"
         pem_file.write_bytes(b"FAKEPEM")
         mock_key = MagicMock()
         with patch(
-            "feeds.kalshi_client.serialization.load_pem_private_key",
+            "engine.feeds.kalshi_client.serialization.load_pem_private_key",
             return_value=mock_key,
         ) as mock_load:
             result = _load_private_key(str(pem_file))
@@ -49,10 +49,10 @@ class TestLoadPrivateKeyErrors:
         pem_file.write_bytes(b"MYPEMDATA")
         mock_key = MagicMock()
         with patch(
-            "feeds.kalshi_client.serialization.load_pem_private_key",
+            "engine.feeds.kalshi_client.serialization.load_pem_private_key",
             return_value=mock_key,
         ) as mock_load:
-            from feeds.kalshi_client import _load_private_key
+            from engine.feeds.kalshi_client import _load_private_key
             _load_private_key(str(pem_file))
         args, kwargs = mock_load.call_args
         assert args[0] == b"MYPEMDATA"
@@ -62,7 +62,7 @@ class TestSignRequestHeaders:
     """_sign_request(): header structure (mocked private key)."""
 
     def test_returns_dict_with_three_headers(self):
-        from feeds.kalshi_client import _sign_request
+        from engine.feeds.kalshi_client import _sign_request
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         headers = _sign_request("my-key-id", mock_key, "GET", "/trade-api/v2/markets")
@@ -71,14 +71,14 @@ class TestSignRequestHeaders:
         assert "KALSHI-ACCESS-SIGNATURE" in headers
 
     def test_key_id_in_headers(self):
-        from feeds.kalshi_client import _sign_request
+        from engine.feeds.kalshi_client import _sign_request
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x01" * 32
         headers = _sign_request("abc-key", mock_key, "GET", "/path")
         assert headers["KALSHI-ACCESS-KEY"] == "abc-key"
 
     def test_timestamp_is_numeric_string(self):
-        from feeds.kalshi_client import _sign_request
+        from engine.feeds.kalshi_client import _sign_request
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x02" * 32
         headers = _sign_request("k", mock_key, "POST", "/path")
@@ -87,7 +87,7 @@ class TestSignRequestHeaders:
 
     def test_signature_is_base64_string(self):
         import base64
-        from feeds.kalshi_client import _sign_request
+        from engine.feeds.kalshi_client import _sign_request
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x03" * 32
         headers = _sign_request("k", mock_key, "GET", "/path")
@@ -97,7 +97,7 @@ class TestSignRequestHeaders:
         assert decoded == b"\x03" * 32
 
     def test_sign_called_with_correct_method_upper(self):
-        from feeds.kalshi_client import _sign_request
+        from engine.feeds.kalshi_client import _sign_request
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         _sign_request("k", mock_key, "get", "/path")

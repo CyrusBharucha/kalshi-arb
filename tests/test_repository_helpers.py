@@ -37,7 +37,7 @@ def _patch_db_imports():
 
     mods = {
         "config": config_mock,
-        "database.models": models_mock,
+        "engine.database.models": models_mock,
         "sqlalchemy.dialects.postgresql": MagicMock(),
     }
     originals = {k: sys.modules.get(k) for k in mods}
@@ -64,7 +64,7 @@ class TestBulkUpsertEmptyGuard:
     @pytest.fixture(autouse=True)
     def _import(self):
         import importlib
-        import database.repository as r
+        import engine.database.repository as r
         # Reset module-level singletons to avoid cross-test state leakage
         r._engine = None
         r._Session = None
@@ -113,7 +113,7 @@ class TestSessionScope:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        import database.repository as r
+        import engine.database.repository as r
         r._engine = None
         r._Session = None
         self.r = r
@@ -175,7 +175,7 @@ class TestLogIngestion:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        import database.repository as r
+        import engine.database.repository as r
         r._engine = None
         r._Session = None
         self.r = r

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_l2_snapshot_writer.py
 =================================
 Unit tests for data/l2_snapshot_writer.py:
@@ -71,7 +71,7 @@ class TestL2SnapshotWriterLifecycle:
     """Construction, start, stop, stats."""
 
     def _make_writer(self, interval=60):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_cache = MagicMock()
         mock_cache.snapshot.return_value = {}
@@ -115,7 +115,7 @@ class TestL2SnapshotWriterLifecycle:
         t.join(timeout=2)
 
     def test_stop_sets_stop_event(self):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_cache = MagicMock()
         mock_cache.snapshot.return_value = {}
@@ -140,7 +140,7 @@ class TestWriteBatchErrors:
     """When DB raises, write_errors counter increments."""
 
     def _make_writer_with_bad_session(self):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_ss = MagicMock()
         mock_ss.__enter__ = MagicMock(side_effect=RuntimeError("DB down"))
@@ -177,7 +177,7 @@ class TestFlush:
     """flush() forces immediate snapshot for one market."""
 
     def test_flush_calls_write_batch_when_book_exists(self):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_cache = MagicMock()
         book = _make_book()
@@ -193,7 +193,7 @@ class TestFlush:
         assert call_args[0][0] == "KXTEST-YES"
 
     def test_flush_does_nothing_when_book_not_found(self):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_cache = MagicMock()
         mock_cache.get.return_value = None
@@ -205,7 +205,7 @@ class TestFlush:
         w._write_batch.assert_not_called()
 
     def test_flush_updates_last_snap_time(self):
-        from feeds.l2_snapshot_writer import L2SnapshotWriter
+        from engine.feeds.l2_snapshot_writer import L2SnapshotWriter
         mock_sf = MagicMock()
         mock_cache = MagicMock()
         mock_cache.get.return_value = _make_book()
@@ -229,7 +229,7 @@ class TestBookToRow:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.l2_snapshot_writer import _book_to_row
+        from engine.feeds.l2_snapshot_writer import _book_to_row
         self.fn = _book_to_row
 
     def test_returns_dict(self):

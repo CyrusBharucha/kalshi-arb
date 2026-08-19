@@ -1,4 +1,4 @@
-﻿"""
+"""
 arbitrage/scanner.py
 Live arbitrage scanner - orchestrates all strategies, saves to DB.
 
@@ -14,9 +14,9 @@ from typing import Any, Dict, List, Optional
 
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
-import config
-from feeds.kalshi_client import KalshiClient
-from database.repository import (
+import engine.config as config
+from engine.feeds.kalshi_client import KalshiClient
+from engine.database.repository import (
     session_scope, insert_opportunity, get_all_open_markets,
     get_event_market_matrix, insert_snapshot, get_engine,
 )

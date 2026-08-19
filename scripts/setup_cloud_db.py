@@ -53,8 +53,8 @@ print("✓ Connected to PostgreSQL")
 
 # Import models and create all tables
 os.environ["DATABASE_URL"] = DATABASE_URL
-import config  # noqa — populates DB_URL
-from database.models import Base
+import engine.config as config  # noqa — populates DB_URL
+from engine.database.models import Base
 Base.metadata.create_all(engine)
 print("✓ Schema created (all tables)")
 

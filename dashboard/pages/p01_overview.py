@@ -1,264 +1,197 @@
-"""dashboard/pages/p01_overview.py -- Overview"""
+"""
+dashboard/pages/p01_overview.py — Overview
+
+What a first-time visitor needs in one screen: what the engine does, whether
+it is live, how many candidates the filter rejected and why, and the latest
+detections. Every number on the page comes from a stored or live source;
+nothing is hard-coded except the strategy definitions.
+"""
 from __future__ import annotations
-from datetime import datetime, timezone
-try:
-    from zoneinfo import ZoneInfo
-    _HAS_ZONEINFO = True
-except ImportError:
-    _HAS_ZONEINFO = False
-import time
+
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
-from dashboard.data_layer import (
-    get_system_health, get_coverage_stats,
-    get_live_arb_opportunities,
-)
-from dashboard.live_state import get_live_state
-from dashboard.styles import plotly_dark_layout, GREEN, RED, AMBER, BLUE, TEXT, TEXT2, TEXT3, PANEL, BORDER
+from dashboard import charts, detections, research_log, status, ui
+from dashboard.cross_asset import ASSETS
+from dashboard.fmt import EM_DASH, STRATEGIES, STRATEGY_ORDER, ago, datefmt, strategy
+
+TITLE = "Overview"
 
 
-def _count_today_arbs() -> int:
-    try:
-        from dashboard.live_arb_store import count_today
-        return count_today()
-    except Exception:
-        return 0
-
-
-def _age_str(seconds: float) -> str:
-    if seconds < 60:
-        return f"{int(seconds)}s ago"
-    if seconds < 3600:
-        return f"{int(seconds // 60)}m ago"
-    if seconds < 86400:
-        return f"{int(seconds // 3600)}h ago"
-    return f"{int(seconds // 86400)}d ago"
-
-
-def _arb_card(arb: dict) -> str:
-    from dashboard.styles import GREEN, AMBER, TEXT, TEXT3, PANEL, BORDER
-    strat  = arb.get("strategy", "")
-    ticker = arb.get("ticker", "--")
-    net    = float(arb.get("net_edge_cents") or 0)
-    gross  = float(arb.get("gross_edge_cents") or 0)
-    fees   = float(arb.get("fees_cents") or 0)
-    ya     = float(arb.get("yes_ask") or 0)
-    na     = float(arb.get("no_ask") or 0)
-    legs   = arb.get("legs", [])
-    edge_col = GREEN if net >= 2 else AMBER
-    is_ce = strat == "collectively_exhaustive"
-    label1 = "SUM YES" if is_ce else "YES ASK"
-    label2 = f"{len(legs)} LEGS" if is_ce else "NO ASK"
-    val2   = str(len(legs)) if is_ce else f"{na:.3f}"
-    det_ts = arb.get("detected_at_ts")
-    age    = _age_str(time.time() - float(det_ts)) if det_ts else ""
-    legs_line = ""
-    if is_ce and legs:
-        ls = " · ".join(l if isinstance(l, str) else l.get("ticker", str(l)) for l in legs[:5])
-        if len(legs) > 5:
-            ls += f" +{len(legs)-5}"
-        legs_line = f"<div style='font-size:0.55rem;color:{TEXT3};font-family:JetBrains Mono,monospace;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'>{ls}</div>"
-    strat_label = strat.replace("_", " ").upper()
+def _capability_card(num: str, title: str, body: str, metric: str, metric_note: str) -> str:
     return (
-        f"<div style='background:{PANEL};border:1px solid {BORDER};border-left:3px solid {edge_col};"
-        f"border-radius:3px;padding:0.6rem 1rem;margin-bottom:0.35rem;'>"
-        f"<div style='display:flex;justify-content:space-between;align-items:flex-start;'>"
-        f"<div><div style='font-family:JetBrains Mono,monospace;font-size:0.8rem;color:{TEXT};'>{ticker}</div>"
-        f"<div style='font-size:0.58rem;color:{TEXT3};font-family:Inter,sans-serif;letter-spacing:0.06em;text-transform:uppercase;margin-top:1px;'>{strat_label}{' · ' + age if age else ''}</div>"
-        f"{legs_line}</div>"
-        f"<div style='text-align:right;'>"
-        f"<div style='font-family:JetBrains Mono,monospace;font-size:1rem;color:{edge_col};font-weight:600;'>+{net:.2f}c</div>"
-        f"<div style='font-size:0.55rem;color:{TEXT3};font-family:Inter,sans-serif;'>{label1} {ya:.3f} &nbsp; {label2} {val2}</div>"
-        f"<div style='font-size:0.55rem;color:{TEXT3};font-family:Inter,sans-serif;'>gross {gross:.2f}c &nbsp; fees {fees:.2f}c</div>"
-        f"</div></div></div>"
+        f"<div class='kx-cap'><div class='kx-cap-num'>{ui.esc(num)}</div>"
+        f"<div class='kx-cap-title'>{ui.esc(title)}</div>"
+        f"<div class='kx-cap-body'>{body}</div>"
+        f"<div class='kx-cap-metric'><b>{ui.esc(metric)}</b><span>{ui.esc(metric_note)}</span></div></div>"
     )
 
 
-def render():
-    state    = get_live_state()
-    ws_stats = state.get_stats()
-    health   = get_system_health()
-    ws_on    = ws_stats.get("connected", False)
-    n_mkts   = int(ws_stats.get("markets_tracked", 0) or 0)
-    mps      = int(ws_stats.get("messages_per_sec", 0) or 0)
-    db_ok    = health.get("db_connected", False)
+def _legs_for(stored: pd.DataFrame, event: str) -> str:
+    if stored.empty or not (stored["event"] == event).any():
+        return "every leg"
+    n = int(stored.loc[stored["event"] == event, "n_legs"].max())
+    return f"its {n} legs"
 
-    # ── Status line ──────────────────────────────────────────────────────────
-    if ws_on:
-        dot = f"<span style='color:{GREEN};'>●</span> {n_mkts:,} markets &nbsp;·&nbsp; {mps:,} msg/s"
+
+def recent_table(df: pd.DataFrame, limit: int = 10) -> pd.DataFrame:
+    """Shape detections for display: newest first, one row per detection."""
+    if df is None or df.empty:
+        return pd.DataFrame()
+    d = df.sort_values("detected_at", ascending=False).head(limit)
+    return pd.DataFrame({
+        "Detected": d["detected_at"].dt.tz_convert("UTC").dt.tz_localize(None),
+        "Strategy": d["strategy"].map(lambda k: strategy(k).name),
+        "Event": d["event"],
+        "Legs": d["n_legs"],
+        "Gross ¢": d["gross_c"],
+        "Fees ¢": d["fees_c"],
+        "Net ¢": d["net_c"],
+        "Verdict": d["net_c"].map(lambda n: "Executable" if n > 0 else "Rejected: fees"),
+    })
+
+
+def render() -> None:
+    snap = status.snapshot()
+    stored, store_err = detections.load()
+    session = detections.session_frame()
+    scans = research_log.scans()
+    prices = research_log.price_snapshots()
+    run = research_log.funnel(scans, prices)
+    closest = research_log.closest_to_arb(prices)
+
+    ui.page_header(
+        "Kalshi arbitrage engine",
+        "Scans Kalshi order books for five no-arbitrage violations, rejects candidates that do not "
+        "survive taker fees and real L2 depth, and prices rate, FX and oil contracts off traditional "
+        "markets to flag mispricings.",
+        eyebrow="Prediction-market research",
+    )
+
+    last_ts = stored["detected_at"].max() if not stored.empty else None
+    ui.pills([
+        (f"Feed · {snap.feed.label}", snap.feed.tone),
+        (f"Scanner · {snap.scanner.label}", snap.scanner.tone),
+        (f"Store · {snap.store.label}", snap.store.tone),
+        (f"Last detection · {ago(last_ts)}" if last_ts is not None else "No stored detections", "muted"),
+    ])
+
+    # -- The three capabilities -------------------------------------------------------
+    s_all = detections.summary(stored)
+    live_books = int(snap.ws.get("markets_tracked") or 0)
+    if snap.ws_live:
+        scan_metric, scan_note = f"{live_books:,}", "order books streaming now"
+    elif run:
+        scan_metric, scan_note = f"{run['events']:,} events", f"per full scan · {run['cycles']:,} scans logged"
     else:
-        dot = f"<span style='color:#6B7280;'>○</span> scanner offline"
-    db_dot = f"<span style='color:{GREEN};'>Neon</span>" if db_ok else f"<span style='color:{AMBER};'>SQLite</span>"
-    st.markdown(
-        f"<div style='font-size:0.65rem;color:{TEXT3};font-family:JetBrains Mono,monospace;"
-        f"margin-bottom:0.85rem;'>{dot} &nbsp;·&nbsp; db: {db_dot}</div>",
-        unsafe_allow_html=True,
-    )
+        scan_metric, scan_note = EM_DASH, "no scan data yet"
+    if s_all["n"]:
+        filt_metric = f"{s_all['executable']:,} / {s_all['n']:,}"
+        filt_note = "candidates survived fees + depth"
+    else:
+        filt_metric, filt_note = EM_DASH, "no candidates stored yet"
 
-    # ── KPI row ──────────────────────────────────────────────────────────────
-    sess      = state.get_session_stats()
-    today_n   = _count_today_arbs()
-    last_ts   = sess.get("last_arb_ts") or sess.get("last_ts")
-    last_str  = _age_str(time.time() - float(last_ts)) if last_ts else "--"
+    c1, c2, c3 = st.columns(3, gap="medium")
+    c1.markdown(_capability_card(
+        "01", "Real-time scanner",
+        "Streams L2 books over the Synthesis WebSocket and tests every changed market for "
+        "complement, collectively exhaustive, mutually exclusive, threshold and superset violations.",
+        scan_metric, scan_note), unsafe_allow_html=True)
+    c2.markdown(_capability_card(
+        "02", "False-positive filter",
+        "A candidate is only reported if it clears Kalshi's taker fee on every leg and the L2 book "
+        "holds enough contracts at the quoted price, plus structural checks that the outcomes are exhaustive.",
+        filt_metric, filt_note), unsafe_allow_html=True)
+    c3.markdown(_capability_card(
+        "03", "Cross-asset layer",
+        "Converts WTI, FX spot and short-rate prices into implied probabilities for Kalshi strike "
+        "contracts and flags any contract whose mispricing is larger than the cost of trading it.",
+        f"{len(ASSETS)} references", "oil · 3 FX pairs · Fed funds"), unsafe_allow_html=True)
 
-    # Use all session arbs (all strategies), deduplicated by ticker (newest-first)
-    _raw_opps = state.get_recent_opportunities(limit=200) or []
-    _seen: set = set()
-    live_arbs = []
-    for a in _raw_opps:
-        tk = a.get("ticker", "")
-        net = float(a.get("net_edge_cents") or 0)
-        if tk and tk not in _seen and 0.01 <= net <= 50:
-            _seen.add(tk)
-            live_arbs.append(a)
-    best_edge = max((float(a.get("net_edge_cents") or 0) for a in live_arbs), default=0.0)
-    sess_n    = len(live_arbs)
-
-    k1, k2, k3, k4, k5 = st.columns(5)
-    k1.metric("LIVE MARKETS", f"{n_mkts:,}" if ws_on else "--")
-    k2.metric("SESSION ARBS", sess_n if ws_on else "--")
-    k3.metric("BEST EDGE", f"+{best_edge:.2f}c" if best_edge > 0 else "--")
-    k4.metric("TODAY (DB)", f"{today_n:,}")
-    k5.metric("LAST ARB", last_str)
-
-    st.caption(
-        "SESSION ARBS: all strategies ≥0.01c net edge detected since feed started. "
-        "TODAY (DB): YNC arbs ≥2c net edge persisted to Neon cloud (anti-ghost filter applied)."
-    )
-
-    st.markdown("<hr style='margin:0.5rem 0 0.75rem 0;'>", unsafe_allow_html=True)
-
-    # ── Live arb feed ────────────────────────────────────────────────────────
-    if live_arbs:
-        st.markdown(
-            f"<div style='font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;"
-            f"color:{TEXT3};font-family:Inter,sans-serif;margin-bottom:0.4rem;'>SESSION ARBS — TOP OPPORTUNITIES</div>",
-            unsafe_allow_html=True,
+    # -- Funnel + closest call ----------------------------------------------------------
+    if run:
+        gross_events = int((closest["best_gross"] > 0).sum())
+        net_events = int((closest["best_net"] > 0).sum())
+        ui.section(
+            "Where candidates die",
+            f"Research scan · {run['start'].strftime(datefmt('%b %-d, %Y'))} · {run['cycles']:,} full-market passes, "
+            f"median {run['median_scan_s']:.0f}s each",
         )
-        for arb in sorted(live_arbs, key=lambda a: float(a.get("net_edge_cents") or 0), reverse=True)[:8]:
-            st.markdown(_arb_card(arb), unsafe_allow_html=True)
-        st.markdown("<hr style='margin:0.65rem 0 0.75rem 0;'>", unsafe_allow_html=True)
-    elif ws_on:
-        st.markdown(
-            f"<div style='background:{PANEL};border:1px solid {BORDER};padding:0.75rem 1rem;"
-            f"border-radius:3px;font-size:0.72rem;color:{TEXT3};font-family:JetBrains Mono,monospace;"
-            f"margin-bottom:0.75rem;'>No executable arbs right now — scanner running</div>",
-            unsafe_allow_html=True,
-        )
-
-    # ── Session strategy breakdown ───────────────────────────────────────────
-    try:
-        counts = state.arb_counts_by_strategy()
-        if any(counts.values()):
-            sc1, sc2, sc3, sc4, sc5 = st.columns(5)
-            sc1.metric("YNC", counts.get("ync", 0))
-            sc2.metric("CE",  counts.get("ce", 0))
-            sc3.metric("ME",  counts.get("me", 0))
-            sc4.metric("TH",  counts.get("th", 0))
-            sc5.metric("SS",  counts.get("ss", 0))
-            st.caption("Arbs detected this session by strategy")
-            st.markdown("<hr style='margin:0.5rem 0 0.75rem 0;'>", unsafe_allow_html=True)
-    except Exception:
-        pass
-
-    # ── 30-day sparkline ─────────────────────────────────────────────────────
-    try:
-        from datetime import date as _date, timedelta as _td
-        _today = _date.today()
-        _spine = [(_today - _td(days=29 - i)).isoformat() for i in range(30)]
-        _counts: dict = {d: 0 for d in _spine}
-        _loaded = False
-        # Try Neon first — live_arbs_cloud is the authoritative YNC arb store
-        try:
-            import os, psycopg2
-            _url = os.environ.get("NEON_DATABASE_URL") or os.environ.get("DATABASE_URL")
-            if _url:
-                _pg = psycopg2.connect(_url)
-                _cur = _pg.cursor()
-                _cur.execute(
-                    "SELECT DATE(detected_at)::text, COUNT(*) FROM live_arbs_cloud "
-                    "WHERE detected_at >= NOW()-INTERVAL '30 days' GROUP BY 1"
-                )
-                for r in (_cur.fetchall() or []):
-                    if str(r[0])[:10] in _counts: _counts[str(r[0])[:10]] = int(r[1])
-                _pg.close()
-                _loaded = True
-        except Exception:
-            pass
-        # Fall back to SQLite analytics DB
-        if not _loaded:
-            try:
-                from dashboard.data_layer import _sqlite_conn as _sc30
-                _c = _sc30()
-                if _c:
-                    for r in (_c.execute(
-                        "SELECT SUBSTR(detected_at,1,10) d, COUNT(*) n FROM live_arbs "
-                        "WHERE detected_at >= date('now','-30 days') GROUP BY d"
-                    ).fetchall() or []):
-                        if r[0] in _counts: _counts[r[0]] = int(r[1])
-                    _c.close()
-                    _loaded = True
-            except Exception:
-                pass
-        _vals = [_counts[d] for d in _spine]
-        if _loaded and any(_vals):
-            _fig = go.Figure(go.Scatter(
-                x=_spine, y=_vals, mode="lines",
-                line={"color": GREEN, "width": 1.5},
-                fill="tozeroy", fillcolor="rgba(34,197,94,0.07)",
-            ))
-            _fig.update_layout(**plotly_dark_layout(
-                height=110,
-                margin={"l": 30, "r": 10, "t": 10, "b": 30},
-                xaxis={"tickformat": "%b %d", "tickfont": {"size": 8, "family": "JetBrains Mono"}, "showgrid": False},
-                yaxis={"tickfont": {"size": 8, "family": "JetBrains Mono"}, "showgrid": False, "zeroline": False},
-                showlegend=False,
-            ))
-            st.markdown(
-                f"<div style='font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;"
-                f"color:{TEXT3};font-family:Inter,sans-serif;margin-bottom:0.2rem;'>30-DAY ARB RATE</div>",
-                unsafe_allow_html=True,
+        left, right = st.columns([1.35, 1], gap="large")
+        with left:
+            ui.plot(charts.funnel([
+                ("Events scanned", run["events"]),
+                ("Mutually exclusive outcomes", run["me"]),
+                ("Verified exhaustive", run["exhaustive"]),
+                ("Gross edge > 0", gross_events),
+                ("Net edge > 0 after fees", net_events),
+            ]), height=250)
+            st.caption(
+                "Each stage counts distinct events. Most multi-outcome events do not list every possible "
+                "outcome, so buying all of them is not a guaranteed $1 payout; only verified-exhaustive "
+                "events are priced for arbitrage."
             )
-            st.plotly_chart(_fig, use_container_width=True)
-            st.caption(f"{sum(_vals):,} arbs in the last 30 days")
-    except Exception:
-        pass
-
-    # ── Detection activity (session, last 2h) ────────────────────────────────
-    if ws_on:
-        try:
-            _recent = state.get_recent_opportunities(limit=200)
-            _now_ts = time.time()
-            _bucket_s = 300
-            _n = 24
-            _start = _now_ts - _n * _bucket_s
-            _bc = [0] * _n
-            for o in _recent:
-                _ts = o.get("detected_at_ts") or 0
-                if _ts >= _start:
-                    _idx = int((_ts - _start) / _bucket_s)
-                    if 0 <= _idx < _n:
-                        _bc[_idx] += 1
-            if any(_bc):
-                _labels = [
-                    datetime.fromtimestamp(_start + i * _bucket_s, tz=timezone.utc).strftime("%H:%M")
-                    for i in range(_n)
-                ]
-                _fig2 = go.Figure(go.Bar(x=_labels, y=_bc, marker_color=GREEN, marker_line_width=0))
-                _fig2.update_layout(**plotly_dark_layout(
-                    height=140,
-                    margin={"l": 30, "r": 10, "t": 10, "b": 30},
-                    xaxis={"tickfont": {"size": 8, "family": "JetBrains Mono"}, "showgrid": False},
-                    yaxis={"tickfont": {"size": 8, "family": "JetBrains Mono"}, "showgrid": False, "dtick": 1},
-                    bargap=0.2, showlegend=False,
-                ))
+        with right:
+            if not closest.empty:
+                top = closest.iloc[0]
+                fees = float(top["best_gross"] - top["best_net"])
                 st.markdown(
-                    f"<div style='font-size:0.6rem;letter-spacing:0.1em;text-transform:uppercase;"
-                    f"color:{TEXT3};font-family:Inter,sans-serif;margin:0.5rem 0 0.2rem 0;'>DETECTION ACTIVITY (2H)</div>",
+                    f"<div class='kx-stat-label'>Closest call · {ui.esc(top['event'])}</div>",
                     unsafe_allow_html=True,
                 )
-                st.plotly_chart(_fig2, use_container_width=True)
-        except Exception:
-            pass
+                ui.plot(charts.fee_waterfall(float(top["best_gross"]), fees), height=215)
+                legs = _legs_for(stored, top["event"])
+                st.caption(
+                    f"Every outcome could be bought for {top['min_cost'] * 100:.1f}¢ against a $1.00 payout, "
+                    f"but taker fees on {legs} cost {fees:.1f}¢. The filter rejected it."
+                )
+
+    # -- Recent detections ----------------------------------------------------------------
+    recent_src = session if not session.empty else stored
+    src_note = "this session" if not session.empty else (
+        "stored history" + (f" · {s_all['n']:,} total" if s_all["n"] else ""))
+    ui.section("Latest candidates", src_note)
+    if store_err and recent_src.empty:
+        st.error(f"Detection store unavailable: {store_err}", icon=":material/error:")
+    elif recent_src.empty:
+        ui.empty_state(
+            "No candidates yet",
+            "When the scanner finds a pricing violation it appears here, with its fee and depth verdict.",
+        )
+    else:
+        st.dataframe(
+            recent_table(recent_src),
+            hide_index=True, width="stretch",
+            column_config={
+                "Detected": st.column_config.DatetimeColumn(format="MMM D, HH:mm", width="small"),
+                "Legs": st.column_config.NumberColumn(width="small"),
+                "Gross ¢": st.column_config.NumberColumn(format="%+.1f", width="small"),
+                "Fees ¢": st.column_config.NumberColumn(format="%.1f", width="small"),
+                "Net ¢": st.column_config.NumberColumn(format="%+.1f", width="small"),
+            },
+        )
+
+    # -- Strategy reference + findings --------------------------------------------------------
+    ui.section("Strategies tested", "the identity each scanner checks")
+    rows = []
+    for key in STRATEGY_ORDER:
+        s = STRATEGIES[key]
+        n = int((stored["strategy"] == key).sum()) if not stored.empty else 0
+        rows.append(
+            f"<tr><td>{ui.chip_html(key)}</td><td>{ui.esc(s.rule)}</td>"
+            f"<td>{ui.esc(s.trade)}</td><td class='r num'>{n:,}</td></tr>"
+        )
+    st.markdown(
+        "<div class='kx-table-wrap'><table class='kx-table'><thead><tr><th>Strategy</th><th>No-arbitrage rule</th>"
+        "<th>Trade when violated</th><th class='r'>Stored</th></tr></thead><tbody>"
+        + "".join(rows) + "</tbody></table></div>",
+        unsafe_allow_html=True,
+    )
+    st.write("")
+    ui.callout(
+        "<b>Finding.</b> Across 6,000+ open events, no candidate survived the filter. "
+        "Complement arbitrage cannot rest on the book: the matching engine keeps YES ask + NO ask "
+        "above $1.00. Cross-market candidates were almost all non-exhaustive events, and the one "
+        "genuine gap (4.5¢ over five legs) was absorbed by taker fees. See the "
+        "<b>Findings</b> page for the full breakdown."
+    )

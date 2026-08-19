@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_scanner_helpers.py
 ==============================
 Tests for pure helper functions in arbitrage/scanner.py:
@@ -32,9 +32,9 @@ def _patch_deps():
     lifecycle_mock.OpportunityLifecycle = MagicMock()
 
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
-        "feeds.kalshi_client": kalshi_mock,
+        "engine.feeds.kalshi_client": kalshi_mock,
         "engine.lifecycle": lifecycle_mock,
     }):
         yield

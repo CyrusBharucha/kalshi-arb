@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_event_study.py
 ==========================
 Unit tests for cross_asset/event_study.py — covers only the pure-function
@@ -17,7 +17,7 @@ import pandas as pd
 import numpy as np
 from datetime import datetime, timezone, timedelta
 
-from analysis.event_study import (
+from engine.analysis.event_study import (
     EVENT_WINDOWS,
     CANADIAN_MACRO_EVENT_TYPES,
     _compute_market_response,

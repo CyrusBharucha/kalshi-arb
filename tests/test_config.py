@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_config.py
 =====================
 Sanity-check tests for config.py constants and the SequenceGapMonitor
@@ -9,7 +9,7 @@ No database, no network.
 from __future__ import annotations
 
 import pytest
-import config
+import engine.config as config
 from engine.live_scanner import SequenceGapMonitor
 
 

@@ -1,6 +1,6 @@
 """
 scripts/diagnose_ingest.py
-Runs after `python run.py ingest` - reports exactly what was downloaded:
+Runs after `python scripts/cli.py ingest` - reports exactly what was downloaded:
   - API endpoints called and their HTTP status
   - Row counts per PostgreSQL table
   - Date ranges of data
@@ -13,11 +13,10 @@ Usage:
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-import json
 from datetime import datetime, timezone
 
 from sqlalchemy import text
-from database.repository import session_scope, get_engine
+from engine.database.repository import session_scope
 
 TABLES = [
     "events",
@@ -49,8 +48,8 @@ def table_date_range(session, table: str, ts_col: str):
         ).fetchone()
         if r and r[0]:
             return str(r[0])[:10], str(r[1])[:10]
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f"  ! date range query failed for {table}.{ts_col}: {exc}")
     return None, None
 
 def main():

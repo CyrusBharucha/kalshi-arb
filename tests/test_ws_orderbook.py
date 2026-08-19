@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_ws_orderbook.py
 ============================
 Unit tests for data/websocket_client.py OrderBook class.
@@ -28,15 +28,15 @@ def _patch_db():
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(session_scope=mock_ss),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(session_scope=mock_ss),
+        "engine.database.models": MagicMock(),
     }):
-        with patch("database.repository.session_scope", return_value=mock_ss):
+        with patch("engine.database.repository.session_scope", return_value=mock_ss):
             yield
 
 
 def _make_book(market_id="KXTEST-01"):
-    from feeds.websocket_client import OrderBook
+    from engine.feeds.websocket_client import OrderBook
     return OrderBook(market_id)
 
 

@@ -1,19 +1,32 @@
 name: Scan & Record Arbs
 
-# Runs every 20 minutes, 24/7.  Connects to Synthesis WebSocket, scans for
-# arbitrage opportunities for 7 minutes, and commits any found arbs to
-# data/live_arb_log.jsonl.  Streamlit reads this file on every page load.
-# No third-party database required.
+# Two scanners, each committing its results to the repo:
+#   1. REST scanner      — CE/ME/TH arbs via public Kalshi API, every 5 minutes
+#   2. Synthesis scanner — YES/NO complement arbs via WebSocket, hourly at :07
+# New arbs are appended to data/live_arb_log.jsonl. Each run also writes
+# data/scan_status_{rest,synthesis}.json; scripts/commit_scan_results.py
+# commits that on any new arb, any status change, or every 6h as a heartbeat.
+# Streamlit reads these files, so arb history survives reboots.
+#
+# A failing run (expired SYNTHESIS_SECRET_KEY, no data, Kalshi API down)
+# fails the job, so GitHub emails the repo owner instead of failing silently.
 
 on:
   schedule:
-    - cron: "*/20 * * * *"   # every 20 minutes
-  workflow_dispatch:          # manual run from GitHub Actions UI
+    - cron: "*/5 * * * *"    # REST scan
+    - cron: "7 * * * *"      # Synthesis scan (must match the `if:` below)
+  workflow_dispatch:          # manual run from GitHub Actions UI (runs both)
 
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 12        # hard cap — well above the 7-min scan
+    timeout-minutes: 8
+    # Separate group per job: a workflow-level group with cancel-in-progress
+    # used to cancel the 7-minute Synthesis run every time the next 5-minute
+    # REST run started.
+    concurrency:
+      group: arb-scan-rest
+      cancel-in-progress: false
 
     permissions:
       contents: write          # needed to git-push the JSONL file
@@ -29,28 +42,59 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install scanner dependencies
-        run: |
-          pip install --upgrade pip
-          pip install websocket-client requests python-dotenv
+      - name: Run REST arb scanner (CE/ME/TH)
+        id: scan
+        run: python scripts/rest_scan_and_commit.py
 
-      - name: Run arb scanner
+      - name: Commit results
+        if: always() && steps.scan.outcome != 'skipped'
+        run: |
+          git config user.name  "Cyrus Bharucha"
+          git config user.email "cyrusbharucha7@gmail.com"
+          python scripts/commit_scan_results.py --label "rest scan" \
+            --log data/live_arb_log.jsonl --status data/scan_status_rest.json
+
+  synthesis-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    # github.event.schedule is the exact cron string that fired. The old
+    # condition checked '0 * * * *', which was never in the schedule list,
+    # so this job never ran.
+    if: github.event.schedule == '7 * * * *' || github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: arb-scan-synthesis
+      cancel-in-progress: false
+
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install WebSocket deps
+        run: pip install websocket-client requests python-dotenv
+
+      - name: Run Synthesis scanner (YES/NO complement)
+        id: scan
         env:
           SYNTHESIS_SECRET_KEY: ${{ secrets.SYNTHESIS_SECRET_KEY }}
-          SCAN_DURATION: "420"     # 7 minutes
-          WARMUP_SECONDS: "60"     # 1-minute warmup
-          MIN_NET_CENTS: "10"      # only record arbs >= 10c net
+          SCAN_DURATION: "420"
+          WARMUP_SECONDS: "60"
+          MIN_NET_CENTS: "10"
         run: python scripts/scan_and_commit.py
 
-      - name: Commit arb log if changed
+      - name: Commit results
+        if: always() && steps.scan.outcome != 'skipped'
         run: |
-          git config user.name  "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -f data/live_arb_log.jsonl 2>/dev/null || true
-          if git diff --cached --quiet; then
-            echo "No new arbs — nothing to commit."
-          else
-            git commit -m "chore: arb scan $(date -u +'%Y-%m-%dT%H:%M:%SZ') [skip ci]"
-            git push
-            echo "Pushed updated arb log."
-          fi
+          git config user.name  "Cyrus Bharucha"
+          git config user.email "cyrusbharucha7@gmail.com"
+          python scripts/commit_scan_results.py --label "synthesis scan" \
+            --log data/live_arb_log.jsonl --status data/scan_status_synthesis.json

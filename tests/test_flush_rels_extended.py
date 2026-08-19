@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_flush_rels_extended.py
 ====================================
 Extended unit tests for analysis/relationship_runner._flush_rels().
@@ -21,8 +21,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(DB_URL="postgresql://localhost/test"),
         "engine.relationship_detector": MagicMock(),
     }):
@@ -30,7 +30,7 @@ def _patch_imports():
 
 
 def _make_stats():
-    from analysis.relationship_runner import RunStats
+    from engine.analysis.relationship_runner import RunStats
     return RunStats()
 
 
@@ -49,11 +49,11 @@ def _rel(**kwargs):
 
 class TestFlushRelsNonEmpty:
     def test_calls_session_scope(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel()]
-        with patch("analysis.relationship_runner.session_scope") as mock_ss, \
-             patch("analysis.relationship_runner.pg_insert") as mock_pg:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss, \
+             patch("engine.analysis.relationship_runner.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt
@@ -64,11 +64,11 @@ class TestFlushRelsNonEmpty:
         mock_ss.assert_called_once()
 
     def test_stats_rels_written_incremented(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel(), _rel(), _rel()]
-        with patch("analysis.relationship_runner.session_scope") as mock_ss, \
-             patch("analysis.relationship_runner.pg_insert") as mock_pg:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss, \
+             patch("engine.analysis.relationship_runner.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt
@@ -79,12 +79,12 @@ class TestFlushRelsNonEmpty:
         assert stats.rels_written == 3
 
     def test_extra_keys_stripped(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel(extra_key="should_be_removed", another="gone")]
         captured_rows = []
-        with patch("analysis.relationship_runner.session_scope") as mock_ss, \
-             patch("analysis.relationship_runner.pg_insert") as mock_pg:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss, \
+             patch("engine.analysis.relationship_runner.pg_insert") as mock_pg:
             def capture_values(rows):
                 captured_rows.extend(rows)
                 return MagicMock()
@@ -103,10 +103,10 @@ class TestFlushRelsNonEmpty:
         assert stats.rels_written == 1
 
     def test_exception_does_not_raise(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel()]
-        with patch("analysis.relationship_runner.session_scope") as mock_ss:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss:
             mock_ss.side_effect = Exception("DB failure")
             try:
                 _flush_rels(batch, stats)
@@ -114,20 +114,20 @@ class TestFlushRelsNonEmpty:
                 pytest.fail("_flush_rels raised unexpectedly")
 
     def test_exception_stats_not_incremented(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel()]
-        with patch("analysis.relationship_runner.session_scope") as mock_ss:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss:
             mock_ss.side_effect = Exception("DB failure")
             _flush_rels(batch, stats)
         assert stats.rels_written == 0
 
     def test_five_rels_all_written(self):
-        from analysis.relationship_runner import _flush_rels
+        from engine.analysis.relationship_runner import _flush_rels
         stats = _make_stats()
         batch = [_rel() for _ in range(5)]
-        with patch("analysis.relationship_runner.session_scope") as mock_ss, \
-             patch("analysis.relationship_runner.pg_insert") as mock_pg:
+        with patch("engine.analysis.relationship_runner.session_scope") as mock_ss, \
+             patch("engine.analysis.relationship_runner.pg_insert") as mock_pg:
             mock_stmt = MagicMock()
             mock_pg.return_value.values.return_value = mock_stmt
             mock_stmt.on_conflict_do_update.return_value = mock_stmt

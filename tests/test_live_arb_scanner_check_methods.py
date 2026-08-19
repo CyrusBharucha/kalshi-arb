@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_live_arb_scanner_check_methods.py
 ==============================================
 Unit tests for data/synthesis_live.py LiveArbScanner check methods:
@@ -18,8 +18,8 @@ import pytest
 @pytest.fixture(autouse=True, scope="module")
 def _patch_imports():
     with patch.dict(sys.modules, {
-        "database.repository": MagicMock(),
-        "database.models": MagicMock(),
+        "engine.database.repository": MagicMock(),
+        "engine.database.models": MagicMock(),
         "config": MagicMock(
             DB_URL="postgresql://localhost/test",
             KALSHI_READ_RPS=10.0,
@@ -27,16 +27,16 @@ def _patch_imports():
             KALSHI_KEY_ID="",
             KALSHI_PRIVKEY_PATH="",
         ),
-        "feeds.kalshi_client": MagicMock(),
-        "feeds.websocket_client": MagicMock(),
+        "engine.feeds.kalshi_client": MagicMock(),
+        "engine.feeds.websocket_client": MagicMock(),
         "engine.relationship_detector": MagicMock(),
     }):
         yield
 
 
 def _make_scanner(rels=None):
-    from feeds.synthesis_live import LiveArbScanner
-    from feeds.orderbook_l2 import L2Cache
+    from engine.feeds.synthesis_live import LiveArbScanner
+    from engine.feeds.orderbook_l2 import L2Cache
     cache = L2Cache()
     scanner = LiveArbScanner(cache, rels or [])
     return scanner, cache

@@ -18,7 +18,7 @@ class TestIsCanadian:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_filter import is_canadian
+        from engine.analysis.canadian_filter import is_canadian
         self.fn = is_canadian
 
     def test_canada_keyword_matches(self):
@@ -67,7 +67,7 @@ class TestClassifyMarket:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_filter import classify_market
+        from engine.analysis.canadian_filter import classify_market
         self.fn = classify_market
 
     def test_returns_dict(self):
@@ -141,7 +141,7 @@ class TestFilterMarkets:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.canadian_filter import filter_markets
+        from engine.analysis.canadian_filter import filter_markets
         self.fn = filter_markets
 
     def _make(self, market_id, title="", event_title="", labels=None):

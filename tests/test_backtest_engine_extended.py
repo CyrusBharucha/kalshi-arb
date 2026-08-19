@@ -34,9 +34,9 @@ def _patch_db():
     models_mock.BacktestTrade = MagicMock()
 
     with patch.dict(__import__("sys").modules, {
-        "database.repository": repo_mock,
+        "engine.database.repository": repo_mock,
         "database": MagicMock(),
-        "database.models": models_mock,
+        "engine.database.models": models_mock,
     }):
         yield
 
@@ -47,7 +47,7 @@ def _patch_db():
 
 class TestBacktestEngineInit:
     def _engine(self, run_id=None):
-        from backtest.engine import BacktestEngine
+        from engine.backtest.engine import BacktestEngine
         return BacktestEngine(run_id=run_id)
 
     def test_auto_run_id_generated(self):
@@ -85,7 +85,7 @@ class TestBacktestEngineInit:
 
 class TestComputeMetrics:
     def _engine(self):
-        from backtest.engine import BacktestEngine
+        from engine.backtest.engine import BacktestEngine
         e = BacktestEngine.__new__(BacktestEngine)
         e.run_id = "bt_test_run"
         e._trades = []
@@ -227,7 +227,7 @@ class TestComputeMetrics:
 
 class TestSafeFloatEngine:
     def _sf(self, v):
-        from backtest.engine import _safe_float
+        from engine.backtest.engine import _safe_float
         return _safe_float(v)
 
     def test_none_returns_none(self):

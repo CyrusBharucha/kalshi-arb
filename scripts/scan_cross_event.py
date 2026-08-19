@@ -23,16 +23,20 @@ Usage:
 from __future__ import annotations
 
 import argparse
-import math
 import json
-import re
+import sys
 import time
 import urllib.request
 from collections import defaultdict
 from datetime import date
+from pathlib import Path
 from typing import Optional
 
-_KALSHI_BASE = "https://trading-api.kalshi.com/trade-api/v2"
+# Make the repo root importable when run as `python scripts/<name>.py`.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from engine.fees import kalshi_taker_fee  # noqa: E402
+
+_KALSHI_BASE = "https://api.elections.kalshi.com/trade-api/v2"
 
 _MONTH_MAP = {
     "JAN": 1, "FEB": 2, "MAR": 3, "APR": 4,  "MAY": 5,  "JUN": 6,
@@ -51,7 +55,8 @@ def _kalshi_get(path: str, params: dict | None = None, timeout: int = 8) -> dict
 
 
 def _fee(p: float) -> float:
-    return min(0.035, math.ceil(0.07 * p * (1.0 - p) * 100) / 100)
+    """Kalshi taker fee per contract (shared implementation in engine.fees)."""
+    return kalshi_taker_fee(p)
 
 
 def _get_yes_ask(m: dict) -> float | None:

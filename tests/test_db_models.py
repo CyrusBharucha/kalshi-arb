@@ -17,7 +17,7 @@ class TestModelTableNames:
     """Each model class has the expected __tablename__."""
 
     def _get_models(self):
-        from database.models import (
+        from engine.database.models import (
             Event, Market, MarketSnapshot, Candlestick,
             OrderBookSnapshot, Trade, ContractRelationship,
             ArbitrageOpportunity, BacktestTrade, ExternalMarketData,
@@ -56,7 +56,7 @@ class TestEventModel:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.models import Event
+        from engine.database.models import Event
         self.model = Event
 
     def _col_names(self):
@@ -83,7 +83,7 @@ class TestMarketModel:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.models import Market
+        from engine.database.models import Market
         self.model = Market
 
     def _col_names(self):
@@ -113,7 +113,7 @@ class TestTradeModel:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.models import Trade
+        from engine.database.models import Trade
         self.model = Trade
 
     def _col_names(self):
@@ -140,7 +140,7 @@ class TestContractRelationshipModel:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.models import ContractRelationship
+        from engine.database.models import ContractRelationship
         self.model = ContractRelationship
 
     def _col_names(self):
@@ -164,7 +164,7 @@ class TestArbitrageOpportunityModel:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from database.models import ArbitrageOpportunity
+        from engine.database.models import ArbitrageOpportunity
         self.model = ArbitrageOpportunity
 
     def _col_names(self):

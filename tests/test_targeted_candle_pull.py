@@ -19,7 +19,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -28,7 +28,7 @@ class TestConstants:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.targeted_candle_pull import (
+        from engine.analysis.targeted_candle_pull import (
             LOOKBACK_DAYS, PERIOD_INTERVAL, LIVE_BATCH, MAX_MARKETS
         )
         self.lookback    = LOOKBACK_DAYS
@@ -57,7 +57,7 @@ class TestParseCandle:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from analysis.targeted_candle_pull import _parse_candle
+        from engine.analysis.targeted_candle_pull import _parse_candle
         self.fn = _parse_candle
 
     def _base_candle(self, **overrides):
@@ -140,15 +140,15 @@ class TestFlushCandlesEmpty:
     """_flush_candles([]) returns 0 without touching DB."""
 
     def test_empty_returns_zero(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         mock_ss = MagicMock()
-        with patch("analysis.targeted_candle_pull.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", return_value=mock_ss):
             result = _flush_candles([])
         assert result == 0
 
     def test_empty_does_not_open_session(self):
-        from analysis.targeted_candle_pull import _flush_candles
+        from engine.analysis.targeted_candle_pull import _flush_candles
         mock_ss = MagicMock()
-        with patch("analysis.targeted_candle_pull.session_scope", return_value=mock_ss):
+        with patch("engine.analysis.targeted_candle_pull.session_scope", return_value=mock_ss):
             _flush_candles([])
         mock_ss.__enter__.assert_not_called()

@@ -1,4 +1,4 @@
-﻿"""
+"""
 tests/test_websocket_client_helpers.py
 ========================================
 Unit tests for data/websocket_client.py pure helpers:
@@ -23,7 +23,7 @@ def _patch_db():
     mock_ss = MagicMock()
     mock_ss.__enter__ = MagicMock(return_value=MagicMock())
     mock_ss.__exit__ = MagicMock(return_value=False)
-    with patch("database.repository.session_scope", return_value=mock_ss):
+    with patch("engine.database.repository.session_scope", return_value=mock_ss):
         yield
 
 
@@ -32,7 +32,7 @@ class TestSfHelper:
 
     @pytest.fixture(autouse=True)
     def _import(self):
-        from feeds.websocket_client import _sf
+        from engine.feeds.websocket_client import _sf
         self.fn = _sf
 
     def test_none_returns_none(self):
@@ -77,35 +77,35 @@ class TestWsAuthHeaders:
     """_ws_auth_headers(): builds auth headers for WS upgrade."""
 
     def test_returns_three_headers(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         headers = _ws_auth_headers("my-key-id", mock_key)
         assert len(headers) == 3
 
     def test_access_key_header_present(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         headers = _ws_auth_headers("test-id", mock_key)
         assert "KALSHI-ACCESS-KEY" in headers
 
     def test_access_key_matches_key_id(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         headers = _ws_auth_headers("abc-123", mock_key)
         assert headers["KALSHI-ACCESS-KEY"] == "abc-123"
 
     def test_timestamp_is_numeric_string(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         headers = _ws_auth_headers("k", mock_key)
         assert headers["KALSHI-ACCESS-TIMESTAMP"].isdigit()
 
     def test_signature_is_valid_base64(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         raw_sig = b"\xAB\xCD\xEF" * 10
         mock_key.sign.return_value = raw_sig
@@ -114,7 +114,7 @@ class TestWsAuthHeaders:
         assert decoded == raw_sig
 
     def test_message_contains_GET(self):
-        from feeds.websocket_client import _ws_auth_headers
+        from engine.feeds.websocket_client import _ws_auth_headers
         mock_key = MagicMock()
         mock_key.sign.return_value = b"\x00" * 32
         _ws_auth_headers("k", mock_key)
@@ -126,13 +126,13 @@ class TestWsClientLoadPrivateKey:
     """_load_private_key() from websocket_client: error path."""
 
     def test_missing_file_raises_file_not_found(self, tmp_path):
-        from feeds.websocket_client import _load_private_key
+        from engine.feeds.websocket_client import _load_private_key
         missing = str(tmp_path / "nope.pem")
         with pytest.raises(FileNotFoundError):
             _load_private_key(missing)
 
     def test_error_message_contains_path(self, tmp_path):
-        from feeds.websocket_client import _load_private_key
+        from engine.feeds.websocket_client import _load_private_key
         missing = str(tmp_path / "nope.pem")
         with pytest.raises(FileNotFoundError) as exc_info:
             _load_private_key(missing)
