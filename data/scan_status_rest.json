@@ -1,10 +1,10 @@
 {
-  "duration_s": 22.9,
+  "duration_s": 29.5,
   "error": null,
-  "events": 18717,
+  "events": 18664,
   "events_complete": true,
   "raw_arbs": 2,
-  "run_at": "2026-12-19T17:17:16+00:00",
+  "run_at": "2026-12-19T18:17:47+00:00",
   "scanner": "rest",
   "status": "ok",
   "verified_arbs": 2
